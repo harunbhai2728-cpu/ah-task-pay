@@ -34,7 +34,8 @@ export type TelegramTopicKey =
   | 'ad_post'
   | 'balance_transfer'
   | 'redeem_code'
-  | 'referral';
+  | 'referral'
+  | 'low_rating_block';
 
 export interface TelegramBotConfig {
   id: string;
@@ -171,6 +172,13 @@ const TOPIC_LIST: TopicMeta[] = [
     bnLabel: 'রেফার',
     description: 'New referral registered or milestone reward claimed',
     placeholders: ['{user}', '{serial}', '{details}', '{time}'],
+  },
+  {
+    key: 'low_rating_block',
+    label: 'Low Rating Auto-Block',
+    bnLabel: 'লো রেটিং অটো-ব্লক',
+    description: 'Account automatically blocked when rating drops below 30%',
+    placeholders: ['{user}', '{serial}', '{email}', '{ip}', '{details}', '{time}'],
   },
 ];
 

@@ -32,6 +32,10 @@ export interface UserProfile {
   account_status?: 'active' | 'pending_deletion' | 'deleted';
   deletion_reason?: string | null;
   deleted_by?: 'user' | 'admin' | null;
+  rating?: number;
+  approvedCount?: number;
+  rejectedCount?: number;
+  reviewedCount?: number;
   createdAt: any;
 }
 

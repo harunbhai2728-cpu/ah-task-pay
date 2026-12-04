@@ -32,6 +32,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { BkashLogo, NagadLogo, RechargeLogo } from '../components/PaymentMethodLogos';
+import { getResolvedSupportContacts } from '../lib/supportLinks';
 
 function AnimatedNumber({ value }: { value: number }) {
   const [count, setCount] = useState(0);
@@ -177,6 +178,10 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeGuideTab, setActiveGuideTab] = useState<'worker' | 'employer'>('worker');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const supportContacts = React.useMemo(
+    () => getResolvedSupportContacts(systemConfig),
+    [systemConfig]
+  );
 
   useEffect(() => {
     setPromoBannerError(false);
@@ -1032,91 +1037,99 @@ export function LandingPage() {
             </div>
 
             <div className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-6 space-y-3.5">
-              <a
-                href="https://wa.me/8801870866189"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 transition-colors group"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                    <MessageCircle className="w-5 h-5" />
+              {supportContacts.whatsapp.enabled && (
+                <a
+                  href={supportContacts.whatsapp.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 transition-colors group"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                      <MessageCircle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                        {supportContacts.whatsapp.label}
+                      </p>
+                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                        {supportContacts.whatsapp.subtitle}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
-                      WhatsApp Support
-                    </p>
-                    <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
-                      Direct chat assistance
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 transition-colors" />
-              </a>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 transition-colors" />
+                </a>
+              )}
 
-              <a
-                href="https://t.me/ahtaskpay_owner"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-sky-400 transition-colors group"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                    <Send className="w-5 h-5" />
+              {supportContacts.telegram.enabled && (
+                <a
+                  href={supportContacts.telegram.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-sky-400 transition-colors group"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                      <Send className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                        {supportContacts.telegram.label}
+                      </p>
+                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                        {supportContacts.telegram.handle}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
-                      Telegram Help Desk
-                    </p>
-                    <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
-                      @ahtaskpay_owner
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors" />
-              </a>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors" />
+                </a>
+              )}
 
-              <a
-                href="https://t.me/ahtaskpay"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-blue-400 transition-colors group"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
-                    <Users className="w-5 h-5" />
+              {supportContacts.telegramChannel.enabled && (
+                <a
+                  href={supportContacts.telegramChannel.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-blue-400 transition-colors group"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                        {supportContacts.telegramChannel.label}
+                      </p>
+                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                        Live updates &amp; task alerts
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
-                      Official Telegram Channel
-                    </p>
-                    <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
-                      Live updates &amp; task alerts
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
-              </a>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
+                </a>
+              )}
 
-              <a
-                href="mailto:ahtaskpay@gmail.com"
-                className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-orange-400 transition-colors group"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
-                    <Mail className="w-5 h-5" />
+              {supportContacts.email.enabled && (
+                <a
+                  href={supportContacts.email.href}
+                  className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-orange-400 transition-colors group"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
+                      <Mail className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                        {supportContacts.email.label}
+                      </p>
+                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                        {supportContacts.email.address}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
-                      Email Support
-                    </p>
-                    <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
-                      ahtaskpay@gmail.com
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-orange-500 transition-colors" />
-              </a>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-orange-500 transition-colors" />
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -1159,11 +1172,13 @@ export function LandingPage() {
             <p className="text-slate-500 dark:text-slate-400 text-[1.35rem] font-medium">
               © 2026 AH Task Pay. All rights reserved.
             </p>
-            <p className="text-slate-500 dark:text-slate-400 text-[1.3rem]">
-              <a href="mailto:ahtaskpay@gmail.com" className="hover:text-[#0B3D9E] dark:hover:text-orange-400 transition-colors">
-                Support Email : ahtaskpay@gmail.com
-              </a>
-            </p>
+            {supportContacts.email.enabled && (
+              <p className="text-slate-500 dark:text-slate-400 text-[1.3rem]">
+                <a href={supportContacts.email.href} className="hover:text-[#0B3D9E] dark:hover:text-orange-400 transition-colors">
+                  {supportContacts.email.label} : {supportContacts.email.address}
+                </a>
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[1.3rem] font-semibold text-slate-600 dark:text-slate-400">
               <Link
                 to="/terms-privacy#terms"

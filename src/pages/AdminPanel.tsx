@@ -39,7 +39,12 @@ import {
   Clock,
   MapPin,
   X,
-  Eye
+  Eye,
+  MessageCircle,
+  Mail,
+  ExternalLink,
+  RotateCcw,
+  Star
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Transaction, UserProfile, Job, Submission, Ticket } from '../types';
@@ -50,6 +55,13 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { compressImage } from '../lib/imageCompress';
 import { BrandLogo } from '../components/BrandLogo';
 import { AdminTelegramControl } from '../components/AdminTelegramControl';
+import {
+  DEFAULT_SUPPORT_CONTACTS,
+  resolveWhatsappUrl,
+  resolveTelegramUrl,
+  resolveEmailHref,
+  formatTelegramHandle
+} from '../lib/supportLinks';
 import toast from 'react-hot-toast';
 
 const createAdminDb = (supabaseClient: any) => {
@@ -113,8 +125,10 @@ export function AdminPanel() {
   const [subSearchTerm, setSubSearchTerm] = useState('');
   const [ticketSearchTerm, setTicketSearchTerm] = useState('');
   const [adsSearchTerm, setAdsSearchTerm] = useState('');
-  const [userSortOrder, setUserSortOrder] = useState<'newest' | 'balance_high' | 'balance_low'>('newest');
+  const [userSortOrder, setUserSortOrder] = useState<'newest' | 'balance_high' | 'balance_low' | 'rating_low' | 'rating_high'>('newest');
   const [showDuplicateIPs, setShowDuplicateIPs] = useState(false);
+  const [showLowRating, setShowLowRating] = useState(false);
+  const [lowRatingUsersCount, setLowRatingUsersCount] = useState(0);
 
   // Server-side pagination and error states
   const [currentPage, setCurrentPage] = useState(1);
@@ -141,6 +155,9 @@ export function AdminPanel() {
   const [hasPendingDeletions, setHasPendingDeletions] = useState(false);
   const [hasPendingAccountChanges, setHasPendingAccountChanges] = useState(false);
   const [accountChangeRequests, setAccountChangeRequests] = useState<any[]>([]);
+  const [adminRatingAlerts, setAdminRatingAlerts] = useState<any[]>([]);
+  const [lowRatingAlertsCount, setLowRatingAlertsCount] = useState(0);
+  const [dismissingAlertId, setDismissingAlertId] = useState<string | null>(null);
 
   const [duplicateIPCounts, setDuplicateIPCounts] = useState<{ [key: string]: number }>({});
   const [activeIPCounts, setActiveIPCounts] = useState<{ [key: string]: number }>({});
@@ -473,7 +490,8 @@ export function AdminPanel() {
     manualTotalUsers: 0,
     manualTotalJobs: 0,
     manualCompletedTasks: 0,
-    manualTotalWithdraw: 0
+    manualTotalWithdraw: 0,
+    ...DEFAULT_SUPPORT_CONTACTS
   });
 
   const getUserSerial = (uid: string) => {
@@ -536,6 +554,7 @@ export function AdminPanel() {
       type: txTypeFilter,
       sort: userSortOrder,
       duplicateIPs: String(showDuplicateIPs),
+      lowRating: String(showLowRating),
       t: String(Date.now())
     });
 
@@ -608,10 +627,15 @@ export function AdminPanel() {
         setHasPendingAds(json.stats.hasPendingAds);
         setHasPendingDeletions(json.stats.hasPendingDeletions);
         setHasPendingAccountChanges(Boolean(json.stats.hasPendingAccountChanges));
+        setLowRatingUsersCount(Number(json.stats.lowRatingUsersCount) || 0);
+        setLowRatingAlertsCount(Number(json.stats.lowRatingAlertsCount) || 0);
       }
 
       if (Array.isArray(json.accountChangeRequests)) {
         setAccountChangeRequests(json.accountChangeRequests);
+      }
+      if (Array.isArray(json.adminRatingAlerts)) {
+        setAdminRatingAlerts(json.adminRatingAlerts);
       }
 
       if (json.duplicateIPCounts) {
@@ -664,12 +688,39 @@ export function AdminPanel() {
     fetch('/api/clear-db-images').catch(() => {});
   }, [isSystemAdmin]);
 
-  // Trigger paginated fetch when activeTab, currentPage, txTypeFilter, userSortOrder, showDuplicateIPs change
+  // Trigger paginated fetch when activeTab, currentPage, txTypeFilter, userSortOrder, showDuplicateIPs, showLowRating change
   useEffect(() => {
     if (isSystemAdmin) {
       fetchAdminData(false, false, activeTab, currentPage);
     }
-  }, [activeTab, currentPage, txTypeFilter, userSortOrder, showDuplicateIPs, isSystemAdmin]);
+  }, [activeTab, currentPage, txTypeFilter, userSortOrder, showDuplicateIPs, showLowRating, isSystemAdmin]);
+
+  const handleDismissRatingAlert = async (alertId?: string) => {
+    setDismissingAlertId(alertId || 'all');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) return;
+      const res = await fetch('/api/admin/rating-alerts/dismiss', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(alertId ? { id: alertId } : { all: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to dismiss alert');
+      const remaining = Array.isArray(json.adminRatingAlerts) ? json.adminRatingAlerts : [];
+      setAdminRatingAlerts(remaining);
+      setLowRatingAlertsCount(remaining.length);
+      toast.success(alertId ? 'Alert dismissed' : 'All rating alerts dismissed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to dismiss alert');
+    } finally {
+      setDismissingAlertId(null);
+    }
+  };
 
   // Debounced search trigger to avoid API spam while typing
   useEffect(() => {
@@ -1780,6 +1831,101 @@ export function AdminPanel() {
         </div>
       </div>
 
+      {adminRatingAlerts.length > 0 && (
+        <div className="bg-gradient-to-br from-[#041645] via-[#07266E] to-[#0B3D9E] rounded-3xl p-4 sm:p-6 border border-rose-400/40 shadow-lg text-white space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/25 border border-rose-400/50 text-rose-200 flex items-center justify-center shrink-0">
+                <Bell className="w-5 h-5 animate-pulse" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display text-sm sm:text-base font-black uppercase tracking-tight">
+                    Low Rating Auto-Block Alerts
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black tabular-nums">
+                    {adminRatingAlerts.length} New
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-blue-100/80 font-medium">
+                  Accounts with rating below 30% have been automatically blocked and notified via Telegram.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('deletions');
+                  setRestrictedFilter('blocked');
+                  setCurrentPage(1);
+                }}
+                className="px-3.5 py-2 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                View Restricted
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDismissRatingAlert()}
+                disabled={dismissingAlertId !== null}
+                className="px-3.5 py-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {dismissingAlertId === 'all' ? 'Clearing...' : 'Dismiss All'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {adminRatingAlerts.slice(0, 6).map((alertItem) => (
+              <div
+                key={alertItem.id}
+                className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-black text-white truncate">
+                      {alertItem.userName}{' '}
+                      <span className="text-[#FB923C] tabular-nums">
+                        #{alertItem.userSerial || String(alertItem.userId || '').slice(0, 6)}
+                      </span>
+                    </p>
+                    <p className="text-[10px] text-blue-200/80 truncate">{alertItem.email}</p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-lg bg-rose-500/30 border border-rose-300/40 text-rose-100 text-[10px] font-black tabular-nums shrink-0">
+                    {alertItem.rating}%
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-400"
+                      style={{ width: `${Math.max(4, Math.min(100, Number(alertItem.rating) || 0))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-blue-100/80 tabular-nums">
+                    <span>{alertItem.approvedCount ?? 0}✓ Approved / {alertItem.rejectedCount ?? 0}✗ Rejected</span>
+                    <span>{alertItem.createdAt ? new Date(alertItem.createdAt).toLocaleString() : ''}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleDismissRatingAlert(alertItem.id)}
+                    disabled={dismissingAlertId === alertItem.id}
+                    className="px-2.5 py-1 bg-white/15 hover:bg-white/25 rounded-lg text-[10px] font-black uppercase tracking-wider text-white transition-colors cursor-pointer"
+                  >
+                    {dismissingAlertId === alertItem.id ? '...' : 'Dismiss'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex bg-white dark:bg-[#1E293B] p-1.5 sm:p-2 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm overflow-x-auto custom-scrollbar gap-1.5 sm:gap-2 transition-colors">
         {(['users', 'jobs', 'transactions', 'submissions', 'tickets', 'ads', 'redeem_codes', 'deletions', 'telegram', 'settings'] as const).map(tab => {
           let hasPending = false;
@@ -1797,6 +1943,7 @@ export function AdminPanel() {
             hasPending =
               hasPendingDeletions ||
               hasPendingAccountChanges ||
+              lowRatingAlertsCount > 0 ||
               users.some(u => u.account_status === 'pending_deletion') ||
               accountChangeRequests.some(r => r.status === 'pending');
           }
@@ -1820,7 +1967,7 @@ export function AdminPanel() {
       </div>
 
         {activeTab === 'users' && (
-          <div className="flex flex-col sm:flex-row gap-4 mb-6">
+          <div className="flex flex-col lg:flex-row gap-3 sm:gap-4 mb-6">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input 
@@ -1831,30 +1978,67 @@ export function AdminPanel() {
                 className="w-full pl-12 pr-4 py-4 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-sm focus:ring-2 focus:ring-[#0B3D9E]/20 focus:border-[#0B3D9E] outline-none font-bold placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-white transition-colors"
               />
             </div>
-            <div className="sm:w-64">
-              <select
-                value={userSortOrder}
-                onChange={(e) => setUserSortOrder(e.target.value as any)}
-                className="w-full px-6 py-4 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-sm focus:ring-2 focus:ring-[#0B3D9E]/20 focus:border-[#0B3D9E] outline-none font-bold text-slate-900 dark:text-white transition-colors cursor-pointer appearance-none"
-                style={{ backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394A3B8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 1.5rem top 50%', backgroundSize: '0.65rem auto' }}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-full sm:w-60">
+                <select
+                  value={userSortOrder}
+                  onChange={(e) => {
+                    setCurrentPage(1);
+                    setUserSortOrder(e.target.value as any);
+                  }}
+                  className="w-full px-5 py-4 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-sm focus:ring-2 focus:ring-[#0B3D9E]/20 focus:border-[#0B3D9E] outline-none font-bold text-slate-900 dark:text-white transition-colors cursor-pointer appearance-none"
+                  style={{ backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394A3B8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 1.25rem top 50%', backgroundSize: '0.65rem auto' }}
+                >
+                  <option value="newest">Sort by Newest Users</option>
+                  <option value="rating_low">Sort by Lowest Rating</option>
+                  <option value="rating_high">Sort by Highest Rating</option>
+                  <option value="balance_high">Sort by High Balance</option>
+                  <option value="balance_low">Sort by Low Balance</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPage(1);
+                  setShowLowRating(!showLowRating);
+                }}
+                className={cn(
+                  "flex-1 sm:flex-none px-5 py-4 rounded-2xl font-bold text-sm transition-colors border shadow-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap",
+                  showLowRating
+                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
+                    : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800"
+                )}
               >
-                <option value="newest">Sort by Newest Users</option>
-                <option value="balance_high">Sort by High Balance</option>
-                <option value="balance_low">Sort by Low Balance</option>
-              </select>
+                <Star className={cn("w-4 h-4", showLowRating ? "fill-amber-500 text-amber-500" : "text-amber-500")} />
+                <span>{showLowRating ? 'All Ratings' : 'Low Rating'}</span>
+                {lowRatingUsersCount > 0 && (
+                  <span className={cn(
+                    "px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums",
+                    showLowRating
+                      ? "bg-amber-500 text-white"
+                      : "bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
+                  )}>
+                    {lowRatingUsersCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPage(1);
+                  setShowDuplicateIPs(!showDuplicateIPs);
+                }}
+                className={cn(
+                  "flex-1 sm:flex-none px-5 py-4 rounded-2xl font-bold text-sm transition-colors border shadow-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap",
+                  showDuplicateIPs 
+                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" 
+                    : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800"
+                )}
+              >
+                <AlertTriangle className="w-5 h-5" />
+                {showDuplicateIPs ? 'Hide Duplicate IPs' : 'Show Duplicate IPs'}
+              </button>
             </div>
-            <button
-              onClick={() => setShowDuplicateIPs(!showDuplicateIPs)}
-              className={cn(
-                "px-6 py-4 rounded-2xl font-bold text-sm transition-colors border shadow-sm flex items-center justify-center gap-2 cursor-pointer",
-                showDuplicateIPs 
-                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" 
-                  : "bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800"
-              )}
-            >
-              <AlertTriangle className="w-5 h-5" />
-              {showDuplicateIPs ? 'Hide Duplicate IPs' : 'Show Duplicate IPs'}
-            </button>
           </div>
         )}
 
@@ -2043,7 +2227,7 @@ export function AdminPanel() {
                             #{u.serialNumber || u.uid.slice(0, 5).toUpperCase()}
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                <p className="font-black text-slate-900 dark:text-white uppercase tracking-tight" title={(u as any).name || u.displayName || (u as any).username || 'Unnamed User'}>
                                  {(() => {
                                    const fullName = (u as any).name || u.displayName || (u as any).username || 'Unnamed User';
@@ -2052,6 +2236,54 @@ export function AdminPanel() {
                                  <span className="text-[#0B3D9E] dark:text-blue-400 ml-1">#{u.serialNumber || u.uid.slice(0, 5).toUpperCase()}</span>
                                </p>
                                <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 rounded transition-colors">{u.role}</span>
+                               {(() => {
+                                 const rating = typeof u.rating === 'number' ? u.rating : 100;
+                                 const approvedCnt = u.approvedCount ?? 0;
+                                 const rejectedCnt = u.rejectedCount ?? 0;
+                                 const reviewedCnt = u.reviewedCount ?? 0;
+                                 const tierLabel =
+                                   rating >= 80
+                                     ? 'Excellent'
+                                     : rating >= 50
+                                       ? 'Good'
+                                       : rating >= 30
+                                         ? 'Low'
+                                         : 'Critical';
+                                 const barColor =
+                                   rating >= 80
+                                     ? 'from-emerald-500 to-teal-400'
+                                     : rating >= 50
+                                       ? 'from-amber-500 to-orange-400'
+                                       : rating >= 30
+                                         ? 'from-orange-500 to-rose-400'
+                                         : 'from-rose-600 to-red-500';
+                                 return (
+                                   <div
+                                     title={reviewedCnt > 0 ? `Approved: ${approvedCnt}, Rejected: ${rejectedCnt}` : 'No reviewed jobs yet (default 100%)'}
+                                     className={cn(
+                                       "inline-flex items-center gap-2 px-2.5 py-1 rounded-xl text-[10px] font-black border tabular-nums",
+                                       rating >= 80
+                                         ? "bg-emerald-50/90 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                                         : rating >= 50
+                                           ? "bg-amber-50/90 dark:bg-amber-950/45 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                                           : "bg-rose-50/90 dark:bg-rose-950/55 text-rose-600 dark:text-rose-300 border-rose-200 dark:border-rose-800/70"
+                                     )}
+                                   >
+                                     <Star className="w-3 h-3 fill-current shrink-0" />
+                                     <span>{rating}%</span>
+                                     <div className="w-12 h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden">
+                                       <div
+                                         className={cn("h-full rounded-full bg-gradient-to-r", barColor)}
+                                         style={{ width: `${Math.max(0, Math.min(100, rating))}%` }}
+                                       />
+                                     </div>
+                                     <span className="opacity-80 uppercase text-[9px]">{tierLabel}</span>
+                                     {reviewedCnt > 0 && (
+                                       <span className="opacity-75 font-bold">({approvedCnt}✓/{rejectedCnt}✗)</span>
+                                     )}
+                                   </div>
+                                 );
+                               })()}
                             </div>
                             <p className="text-xs text-slate-400 dark:text-slate-500 font-bold" title={u.uid}>
                               UID: {u.uid && u.uid.length > 12 ? `${u.uid.slice(0, 12)}...` : u.uid}
@@ -2899,6 +3131,29 @@ export function AdminPanel() {
                                   <p className="font-bold text-slate-900 dark:text-white">{u.displayName}</p>
                                   <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">{u.email} • {u.phoneNumber || u.phone || 'No Phone'}</p>
                                   <p className="text-xs text-slate-500 font-mono mb-1">UID: {u.uid}</p>
+                                  {(() => {
+                                    const rating = typeof u.rating === 'number' ? u.rating : 100;
+                                    const approvedCnt = u.approvedCount ?? 0;
+                                    const rejectedCnt = u.rejectedCount ?? 0;
+                                    const reviewedCnt = u.reviewedCount ?? 0;
+                                    return (
+                                      <div className="inline-flex items-center gap-2 px-2.5 py-1 my-1 rounded-xl text-[10px] font-black border tabular-nums bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700">
+                                        <Star className={cn("w-3 h-3 fill-current shrink-0", rating < 30 ? "text-rose-500" : rating < 50 ? "text-amber-500" : "text-emerald-500")} />
+                                        <span className={rating < 30 ? "text-rose-600 dark:text-rose-400" : rating < 50 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
+                                          Rating: {rating}%
+                                        </span>
+                                        <div className="w-12 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                          <div
+                                            className={cn("h-full rounded-full", rating < 30 ? "bg-rose-500" : rating < 50 ? "bg-amber-500" : "bg-emerald-500")}
+                                            style={{ width: `${Math.max(0, Math.min(100, rating))}%` }}
+                                          />
+                                        </div>
+                                        {reviewedCnt > 0 && (
+                                          <span className="text-slate-500 dark:text-slate-400 font-bold">({approvedCnt}✓/{rejectedCnt}✗)</span>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                                   <div className="text-[10px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5 mt-1">
                                     <span>IP: {u.last_ip_address || 'N/A'}</span>
                                     {userIpLogs[u.uid || u.id]?.registrationIp && (
@@ -2924,12 +3179,19 @@ export function AdminPanel() {
                                     </button>
                                   </div>
                                </div>
-                               <span className="px-2 py-1 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 rounded-lg text-xs font-bold">
-                                 {u.isBlocked ? 'Blocked' : 'Deleted'}
-                               </span>
+                               <div className="flex flex-col items-end gap-1 shrink-0">
+                                 <span className="px-2 py-1 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 rounded-lg text-xs font-bold">
+                                   {u.isBlocked ? 'Blocked' : 'Deleted'}
+                                 </span>
+                                 {u.isBlocked && typeof u.rating === 'number' && u.rating < 30 && (
+                                   <span className="px-2 py-0.5 bg-rose-600 text-white rounded-md text-[9px] font-black uppercase tracking-wider">
+                                     Low Rating (&lt;30%)
+                                   </span>
+                                 )}
+                               </div>
                              </div>
-                             {u.deletion_reason && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 px-2">Reason: {u.deletion_reason}</p>
+                             {(u.deletion_reason || u.warning) && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 px-2">Reason: {u.deletion_reason || u.warning}</p>
                              )}
                              <button onClick={() => handleRecoverAccount(u.id || u.uid)} disabled={adminActionLoading} className="mt-4 w-full py-2 bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 rounded-xl font-bold text-xs hover:bg-emerald-200 dark:hover:bg-emerald-900/60 cursor-pointer">Recover Account</button>
                           </div>
@@ -3531,6 +3793,336 @@ export function AdminPanel() {
                       </div>
                     </div>
                   )}
+               </div>
+
+               {/* Footer & Support Contact Links */}
+               <div className="md:col-span-2 pt-6 border-t border-slate-200 dark:border-slate-700/80 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest flex items-center gap-2">
+                        <MessageCircle className="w-4 h-4 text-[#0B3D9E] dark:text-[#FB923C]" />
+                        Footer &amp; Support Contact Links
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1">
+                        Customize WhatsApp Support, Telegram Support, Telegram Channel, and Support Email shown at the bottom of the site and support sections. Enter any number, @username, or full link.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfig({ ...config, ...DEFAULT_SUPPORT_CONTACTS });
+                        toast.success('Default support contacts loaded. Click Save System Settings to apply.');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shrink-0 self-start cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset Defaults
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {/* WhatsApp Support Card */}
+                    {(() => {
+                      const resolvedWa = resolveWhatsappUrl(config.supportWhatsapp);
+                      const isWaEnabled = config.supportWhatsappEnabled !== false;
+                      return (
+                        <div className="bg-slate-50 dark:bg-slate-800/45 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <MessageCircle className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-black text-slate-900 dark:text-white">WhatsApp Support</p>
+                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Number or WhatsApp link</p>
+                              </div>
+                            </div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  className="sr-only peer"
+                                  checked={isWaEnabled}
+                                  onChange={e => setConfig({ ...config, supportWhatsappEnabled: e.target.checked })}
+                                />
+                                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-500"></div>
+                              </div>
+                              <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
+                                {isWaEnabled ? 'Shown' : 'Hidden'}
+                              </span>
+                            </label>
+                          </div>
+
+                          <div className="space-y-3">
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Button Title</label>
+                              <input
+                                type="text"
+                                placeholder="WhatsApp Support"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                                value={config.supportWhatsappLabel ?? ''}
+                                onChange={e => setConfig({ ...config, supportWhatsappLabel: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">WhatsApp Number or URL</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. 01870866189 or https://wa.me/8801870866189"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                                value={config.supportWhatsapp ?? ''}
+                                onChange={e => setConfig({ ...config, supportWhatsapp: e.target.value })}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+                            {isWaEnabled && resolvedWa ? (
+                              <a
+                                href={resolvedWa}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400 hover:underline truncate"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{resolvedWa}</span>
+                              </a>
+                            ) : (
+                              <span className="text-slate-400 dark:text-slate-500 font-bold">
+                                {!isWaEnabled ? 'Hidden from users' : 'Enter a valid phone number or WhatsApp URL'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Telegram Support Card */}
+                    {(() => {
+                      const resolvedTg = resolveTelegramUrl(config.supportTelegram);
+                      const isTgEnabled = config.supportTelegramEnabled !== false;
+                      return (
+                        <div className="bg-slate-50 dark:bg-slate-800/45 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
+                                <Send className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-black text-slate-900 dark:text-white">Telegram Support</p>
+                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">@username or t.me link</p>
+                              </div>
+                            </div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  className="sr-only peer"
+                                  checked={isTgEnabled}
+                                  onChange={e => setConfig({ ...config, supportTelegramEnabled: e.target.checked })}
+                                />
+                                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#0B3D9E]"></div>
+                              </div>
+                              <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
+                                {isTgEnabled ? 'Shown' : 'Hidden'}
+                              </span>
+                            </label>
+                          </div>
+
+                          <div className="space-y-3">
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Button Title</label>
+                              <input
+                                type="text"
+                                placeholder="Telegram Support"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B3D9E]"
+                                value={config.supportTelegramLabel ?? ''}
+                                onChange={e => setConfig({ ...config, supportTelegramLabel: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Telegram Username or URL</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. @ahtaskpay_owner or https://t.me/ahtaskpay_owner"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B3D9E]"
+                                value={config.supportTelegram ?? ''}
+                                onChange={e => setConfig({ ...config, supportTelegram: e.target.value })}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+                            {isTgEnabled && resolvedTg ? (
+                              <a
+                                href={resolvedTg}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 font-bold text-[#0B3D9E] dark:text-blue-400 hover:underline truncate"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{resolvedTg} ({formatTelegramHandle(config.supportTelegram)})</span>
+                              </a>
+                            ) : (
+                              <span className="text-slate-400 dark:text-slate-500 font-bold">
+                                {!isTgEnabled ? 'Hidden from users' : 'Enter a Telegram @username or t.me link'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Telegram Channel Card */}
+                    {(() => {
+                      const resolvedChannel = resolveTelegramUrl(config.supportTelegramChannel);
+                      const isChannelEnabled = config.supportTelegramChannelEnabled !== false;
+                      return (
+                        <div className="bg-slate-50 dark:bg-slate-800/45 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
+                                <Users className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-black text-slate-900 dark:text-white">Join Telegram Channel</p>
+                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Channel @handle or invite link</p>
+                              </div>
+                            </div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  className="sr-only peer"
+                                  checked={isChannelEnabled}
+                                  onChange={e => setConfig({ ...config, supportTelegramChannelEnabled: e.target.checked })}
+                                />
+                                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#F97316]"></div>
+                              </div>
+                              <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
+                                {isChannelEnabled ? 'Shown' : 'Hidden'}
+                              </span>
+                            </label>
+                          </div>
+
+                          <div className="space-y-3">
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Button Title</label>
+                              <input
+                                type="text"
+                                placeholder="Join Telegram Channel"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#F97316]"
+                                value={config.supportTelegramChannelLabel ?? ''}
+                                onChange={e => setConfig({ ...config, supportTelegramChannelLabel: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Channel Link or @handle</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. @ahtaskpay or https://t.me/ahtaskpay"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-[#F97316]"
+                                value={config.supportTelegramChannel ?? ''}
+                                onChange={e => setConfig({ ...config, supportTelegramChannel: e.target.value })}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+                            {isChannelEnabled && resolvedChannel ? (
+                              <a
+                                href={resolvedChannel}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 font-bold text-[#F97316] dark:text-orange-400 hover:underline truncate"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{resolvedChannel}</span>
+                              </a>
+                            ) : (
+                              <span className="text-slate-400 dark:text-slate-500 font-bold">
+                                {!isChannelEnabled ? 'Hidden from users' : 'Enter a channel @handle or invite link'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Support Email Card */}
+                    {(() => {
+                      const resolvedEmail = resolveEmailHref(config.supportEmail);
+                      const isEmailEnabled = config.supportEmailEnabled !== false;
+                      return (
+                        <div className="bg-slate-50 dark:bg-slate-800/45 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                <Mail className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-black text-slate-900 dark:text-white">Support Email</p>
+                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Official contact email address</p>
+                              </div>
+                            </div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  className="sr-only peer"
+                                  checked={isEmailEnabled}
+                                  onChange={e => setConfig({ ...config, supportEmailEnabled: e.target.checked })}
+                                />
+                                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-indigo-600"></div>
+                              </div>
+                              <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
+                                {isEmailEnabled ? 'Shown' : 'Hidden'}
+                              </span>
+                            </label>
+                          </div>
+
+                          <div className="space-y-3">
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Display Label</label>
+                              <input
+                                type="text"
+                                placeholder="Support Email"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                                value={config.supportEmailLabel ?? ''}
+                                onChange={e => setConfig({ ...config, supportEmailLabel: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1.5">Email Address</label>
+                              <input
+                                type="email"
+                                placeholder="e.g. ahtaskpay@gmail.com"
+                                className="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                                value={config.supportEmail ?? ''}
+                                onChange={e => setConfig({ ...config, supportEmail: e.target.value })}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+                            {isEmailEnabled && resolvedEmail ? (
+                              <a
+                                href={resolvedEmail}
+                                className="inline-flex items-center gap-1.5 font-bold text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                              >
+                                <Mail className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{resolvedEmail}</span>
+                              </a>
+                            ) : (
+                              <span className="text-slate-400 dark:text-slate-500 font-bold">
+                                {!isEmailEnabled ? 'Hidden from users' : 'Enter a valid email address'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
                </div>
 
                <div className="md:col-span-2 pt-4 space-y-4">

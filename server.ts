@@ -126,6 +126,41 @@ async function startServer() {
     }
   };
 
+  const DEFAULT_SUPPORT_CONTACTS = {
+    supportWhatsappEnabled: true,
+    supportWhatsapp: "8801870866189",
+    supportWhatsappLabel: "WhatsApp Support",
+    supportTelegramEnabled: true,
+    supportTelegram: "https://t.me/ahtaskpay_owner",
+    supportTelegramLabel: "Telegram Support",
+    supportTelegramChannelEnabled: true,
+    supportTelegramChannel: "https://t.me/ahtaskpay",
+    supportTelegramChannelLabel: "Join Telegram Channel",
+    supportEmailEnabled: true,
+    supportEmail: "ahtaskpay@gmail.com",
+    supportEmailLabel: "Support Email",
+  };
+
+  const SUPPORT_CONTACT_KEYS = Object.keys(DEFAULT_SUPPORT_CONTACTS) as Array<keyof typeof DEFAULT_SUPPORT_CONTACTS>;
+
+  const getSupportContactsFromStore = (store: any) => {
+    const saved = store?.supportContacts && typeof store.supportContacts === "object" ? store.supportContacts : {};
+    return {
+      supportWhatsappEnabled: saved.supportWhatsappEnabled !== undefined ? Boolean(saved.supportWhatsappEnabled) : DEFAULT_SUPPORT_CONTACTS.supportWhatsappEnabled,
+      supportWhatsapp: typeof saved.supportWhatsapp === "string" ? saved.supportWhatsapp : DEFAULT_SUPPORT_CONTACTS.supportWhatsapp,
+      supportWhatsappLabel: typeof saved.supportWhatsappLabel === "string" ? saved.supportWhatsappLabel : DEFAULT_SUPPORT_CONTACTS.supportWhatsappLabel,
+      supportTelegramEnabled: saved.supportTelegramEnabled !== undefined ? Boolean(saved.supportTelegramEnabled) : DEFAULT_SUPPORT_CONTACTS.supportTelegramEnabled,
+      supportTelegram: typeof saved.supportTelegram === "string" ? saved.supportTelegram : DEFAULT_SUPPORT_CONTACTS.supportTelegram,
+      supportTelegramLabel: typeof saved.supportTelegramLabel === "string" ? saved.supportTelegramLabel : DEFAULT_SUPPORT_CONTACTS.supportTelegramLabel,
+      supportTelegramChannelEnabled: saved.supportTelegramChannelEnabled !== undefined ? Boolean(saved.supportTelegramChannelEnabled) : DEFAULT_SUPPORT_CONTACTS.supportTelegramChannelEnabled,
+      supportTelegramChannel: typeof saved.supportTelegramChannel === "string" ? saved.supportTelegramChannel : DEFAULT_SUPPORT_CONTACTS.supportTelegramChannel,
+      supportTelegramChannelLabel: typeof saved.supportTelegramChannelLabel === "string" ? saved.supportTelegramChannelLabel : DEFAULT_SUPPORT_CONTACTS.supportTelegramChannelLabel,
+      supportEmailEnabled: saved.supportEmailEnabled !== undefined ? Boolean(saved.supportEmailEnabled) : DEFAULT_SUPPORT_CONTACTS.supportEmailEnabled,
+      supportEmail: typeof saved.supportEmail === "string" ? saved.supportEmail : DEFAULT_SUPPORT_CONTACTS.supportEmail,
+      supportEmailLabel: typeof saved.supportEmailLabel === "string" ? saved.supportEmailLabel : DEFAULT_SUPPORT_CONTACTS.supportEmailLabel,
+    };
+  };
+
   // Telegram Multi-Bot & Topic Notification Engine
   const TELEGRAM_TOPIC_KEYS = [
     "submission",
@@ -143,6 +178,7 @@ async function startServer() {
     "balance_transfer",
     "redeem_code",
     "referral",
+    "low_rating_block",
   ] as const;
   type TelegramTopicKey = (typeof TELEGRAM_TOPIC_KEYS)[number];
 
@@ -199,6 +235,8 @@ async function startServer() {
       "🎁 <b>Redeem Code Claimed</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Code:</b> {code}\n<b>Reward:</b> {amount} BDT",
     referral:
       "🤝 <b>Referral Activity</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Details:</b> {details}",
+    low_rating_block:
+      "🚫 <b>Auto-Blocked: Low Account Rating (&lt;30%)</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Email:</b> {email}\n<b>IP:</b> <code>{ip}</code>\n<b>Details:</b> {details}",
   };
 
   const getDefaultTelegramSettings = (): TelegramSettings => {
@@ -910,7 +948,7 @@ async function startServer() {
         
         // Re-hydrate store from system_settings
         try {
-           const { data: extSnap } = await supabase.from("system_settings").select("setting_key, setting_value").in('setting_key', ['campaign_start_date', 'referral_domain_url', 'custom_banner_presets', 'telegram_settings', 'landing_stats_config', 'account_change_requests', 'user_ip_logs']);
+           const { data: extSnap } = await supabase.from("system_settings").select("setting_key, setting_value").in('setting_key', ['campaign_start_date', 'referral_domain_url', 'custom_banner_presets', 'telegram_settings', 'landing_stats_config', 'account_change_requests', 'user_ip_logs', 'support_contacts', 'admin_rating_alerts']);
             if (extSnap && extSnap.length > 0) {
               const store = getDataStore();
               let changed = false;
@@ -960,6 +998,27 @@ async function startServer() {
                       const nextLogs = JSON.parse(s.setting_value);
                       if (nextLogs && typeof nextLogs === 'object' && JSON.stringify(store.userIpLogs || {}) !== JSON.stringify(nextLogs)) {
                         store.userIpLogs = nextLogs;
+                        changed = true;
+                      }
+                    } catch(e){}
+                 }
+                 if (s.setting_key === 'support_contacts') {
+                    try {
+                      const parsedContacts = JSON.parse(s.setting_value);
+                      if (parsedContacts && typeof parsedContacts === 'object') {
+                        const normalizedContacts = getSupportContactsFromStore({ supportContacts: parsedContacts });
+                        if (JSON.stringify(store.supportContacts || {}) !== JSON.stringify(normalizedContacts)) {
+                          store.supportContacts = normalizedContacts;
+                          changed = true;
+                        }
+                      }
+                    } catch(e){}
+                 }
+                 if (s.setting_key === 'admin_rating_alerts') {
+                    try {
+                      const parsedAlerts = JSON.parse(s.setting_value);
+                      if (Array.isArray(parsedAlerts) && JSON.stringify(store.adminRatingAlerts || []) !== JSON.stringify(parsedAlerts)) {
+                        store.adminRatingAlerts = parsedAlerts;
                         changed = true;
                       }
                     } catch(e){}
@@ -1417,6 +1476,233 @@ async function startServer() {
     }
   });
 
+  interface UserRatingStats {
+    rating: number;
+    approvedCount: number;
+    rejectedCount: number;
+    reviewedCount: number;
+  }
+
+  const computeUserRatingsMap = async (
+    workerIds?: string[],
+  ): Promise<Map<string, UserRatingStats>> => {
+    const countsMap = new Map<string, { approved: number; rejected: number }>();
+    if (Array.isArray(workerIds) && workerIds.length === 0) {
+      return new Map();
+    }
+
+    const PAGE = 1000;
+    let from = 0;
+
+    while (true) {
+      let query = supabase
+        .from("submissions")
+        .select("worker_id, status")
+        .in("status", ["approved", "rejected"])
+        .range(from, from + PAGE - 1);
+
+      if (Array.isArray(workerIds) && workerIds.length > 0) {
+        query = query.in("worker_id", workerIds);
+      }
+
+      const { data: rows, error } = await query;
+      if (error || !rows || rows.length === 0) break;
+
+      for (const row of rows) {
+        const wId = row.worker_id;
+        if (!wId) continue;
+        const curr = countsMap.get(wId) || { approved: 0, rejected: 0 };
+        if (row.status === "approved") curr.approved += 1;
+        else if (row.status === "rejected") curr.rejected += 1;
+        countsMap.set(wId, curr);
+      }
+
+      if (rows.length < PAGE) break;
+      from += PAGE;
+    }
+
+    const statsMap = new Map<string, UserRatingStats>();
+    for (const [wId, counts] of countsMap.entries()) {
+      const reviewedCount = counts.approved + counts.rejected;
+      const rating =
+        reviewedCount === 0
+          ? 100
+          : Math.round((counts.approved / reviewedCount) * 100);
+      statsMap.set(wId, {
+        rating,
+        approvedCount: counts.approved,
+        rejectedCount: counts.rejected,
+        reviewedCount,
+      });
+    }
+    return statsMap;
+  };
+
+  const MASTER_ADMIN_EMAILS = [
+    "superadmin@taskpay.systems",
+    "harunurrashid93427@gmail.com",
+    "harunbhai2728@gmail.com",
+  ];
+
+  interface AdminRatingAlert {
+    id: string;
+    userId: string;
+    userName: string;
+    userSerial: string | number | null;
+    email: string;
+    rating: number;
+    approvedCount: number;
+    rejectedCount: number;
+    reason: string;
+    createdAt: string;
+    isRead: boolean;
+  }
+
+  const loadAdminRatingAlerts = async (): Promise<AdminRatingAlert[]> => {
+    const store = getDataStore();
+    if (Array.isArray(store.adminRatingAlerts)) {
+      return store.adminRatingAlerts;
+    }
+    try {
+      const { data: row } = await supabase
+        .from("system_settings")
+        .select("setting_value")
+        .eq("setting_key", "admin_rating_alerts")
+        .maybeSingle();
+      if (row?.setting_value) {
+        const parsed = JSON.parse(row.setting_value);
+        if (Array.isArray(parsed)) {
+          store.adminRatingAlerts = parsed;
+          saveDataStore(store);
+          return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  };
+
+  const saveAdminRatingAlerts = async (alerts: AdminRatingAlert[]) => {
+    const trimmed = alerts.slice(0, 100);
+    const store = getDataStore();
+    store.adminRatingAlerts = trimmed;
+    saveDataStore(store);
+    if (hasSupabaseSettingsTable) {
+      await syncSetting("admin_rating_alerts", JSON.stringify(trimmed));
+    } else {
+      await syncSetting("admin_rating_alerts", JSON.stringify(trimmed)).catch(() => {});
+    }
+  };
+
+  const evaluateAndAutoBlockLowRatingUser = async (
+    workerId: string | null | undefined,
+    fallbackIp?: string,
+  ) => {
+    const cleanWorkerId = String(workerId || "").trim();
+    if (!cleanWorkerId) return;
+    try {
+      const ratingsMap = await computeUserRatingsMap([cleanWorkerId]);
+      const st = ratingsMap.get(cleanWorkerId);
+      if (!st || st.reviewedCount <= 0 || st.rating >= 30) return;
+
+      const { data: workerProf } = await supabase
+        .from("profiles")
+        .select("id, displayName, username, email, phone, serialNumber, role, isBlocked, account_status, last_ip_address")
+        .eq("id", cleanWorkerId)
+        .maybeSingle();
+
+      if (!workerProf) return;
+      const workerEmail = (workerProf.email || "").toLowerCase();
+      if (
+        workerProf.role === "admin" ||
+        MASTER_ADMIN_EMAILS.includes(workerEmail) ||
+        workerProf.account_status === "deleted"
+      ) {
+        return;
+      }
+
+      if (workerProf.isBlocked === true) {
+        return;
+      }
+
+      const blockReason = `Auto-blocked: Account rating dropped to ${st.rating}% (<30%). Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}.`;
+      const { error: blockErr } = await supabase
+        .from("profiles")
+        .update({
+          isBlocked: true,
+          warning: blockReason,
+        })
+        .eq("id", workerProf.id);
+
+      if (blockErr) {
+        console.error("Failed to auto-block low rating user:", blockErr.message);
+        return;
+      }
+
+      const displayName =
+        workerProf.displayName || workerProf.username || workerProf.email || "User";
+      const serialStr = workerProf.serialNumber || workerProf.id.slice(0, 6);
+
+      // Notify the blocked user
+      await pushInAppNotification(
+        workerProf.id,
+        `আপনার একাউন্টের রেটিং ৩০% এর নিচে (${st.rating}%) নেমে যাওয়ায় একাউন্টটি স্বয়ংক্রিয়ভাবে ব্লক হয়ে গেছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।`,
+        "rejected",
+      );
+
+      // Notify all admin profiles in-app
+      try {
+        const { data: adminProfiles } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("role", "admin");
+        const adminIds = Array.from(
+          new Set((adminProfiles || []).map((a: any) => a.id).filter(Boolean)),
+        ) as string[];
+        if (adminIds.length > 0) {
+          await Promise.allSettled(
+            adminIds.map((aid) =>
+              pushInAppNotification(
+                aid,
+                `লো রেটিং অটো-ব্লক: ${displayName} (#${serialStr}) এর রেটিং ${st.rating}% হওয়ায় একাউন্ট স্বয়ংক্রিয়ভাবে ব্লক হয়েছে। (${st.approvedCount}✓ / ${st.rejectedCount}✗)`,
+                "rejected",
+              ),
+            ),
+          );
+        }
+      } catch (adminNotifErr) {
+        console.error("Admin notification push error:", adminNotifErr);
+      }
+
+      // Persist Admin Panel Alert
+      const existingAlerts = await loadAdminRatingAlerts();
+      const newAlert: AdminRatingAlert = {
+        id: `lra_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        userId: workerProf.id,
+        userName: displayName,
+        userSerial: workerProf.serialNumber || null,
+        email: workerProf.email || "N/A",
+        rating: st.rating,
+        approvedCount: st.approvedCount,
+        rejectedCount: st.rejectedCount,
+        reason: blockReason,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+      };
+      await saveAdminRatingAlerts([newAlert, ...existingAlerts]);
+
+      // Notify Telegram Bot
+      void dispatchTelegramEvent("low_rating_block", {
+        user: displayName,
+        serial: serialStr,
+        email: workerProf.email || "N/A",
+        ip: workerProf.last_ip_address || fallbackIp || "N/A",
+        details: `Rating dropped to ${st.rating}% (<30% threshold). Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}. Account auto-blocked.`,
+      });
+    } catch (err) {
+      console.error("evaluateAndAutoBlockLowRatingUser error:", err);
+    }
+  };
+
   app.post("/api/proxy", async (req, res) => {
     let writeLockKey = "";
     try {
@@ -1512,6 +1798,8 @@ async function startServer() {
         message: string;
         type?: "approved" | "rejected" | "info";
       }> = [];
+      let reviewedWorkerIdForRatingCheck: string | null = null;
+      let reviewedSubNextStatusForRatingCheck: string | null = null;
 
       // Security & Idempotency Lock
       const isWrite = method && method !== "select";
@@ -1597,10 +1885,11 @@ async function startServer() {
             .eq("id", 1)
             .maybeSingle();
           if (error) return res.status(400).json({ error: error.message });
+          const store = getDataStore();
+          const savedDomain =
+            store.referralDomainUrl || "https://ahtaskpay.onrender.com";
+          const supportContacts = getSupportContactsFromStore(store);
           if (data) {
-            const store = getDataStore();
-            const savedDomain =
-              store.referralDomainUrl || "https://ahtaskpay.onrender.com";
             return res.json({
               data: {
                 id: "config",
@@ -1635,15 +1924,16 @@ async function startServer() {
                 referralDomainUrl: savedDomain,
                 campaignStartDate: store.campaignStartDate || null,
                 customBannerPresets: store.customBannerPresets || [],
-            statsMode: store.statsMode || 'realtime',
-            manualTotalUsers: store.manualTotalUsers || 0,
-            manualTotalJobs: store.manualTotalJobs || 0,
-            manualCompletedTasks: store.manualCompletedTasks || 0,
-            manualTotalWithdraw: store.manualTotalWithdraw || 0,
+                statsMode: store.statsMode || 'realtime',
+                manualTotalUsers: store.manualTotalUsers || 0,
+                manualTotalJobs: store.manualTotalJobs || 0,
+                manualCompletedTasks: store.manualCompletedTasks || 0,
+                manualTotalWithdraw: store.manualTotalWithdraw || 0,
+                ...supportContacts,
               },
             });
           }
-          return res.json({ data: null });
+          return res.json({ data: { id: "config", ...supportContacts } });
         } else if (method === "upsert" || method === "update") {
           const input = args[0];
           const store = getDataStore();
@@ -1682,6 +1972,66 @@ async function startServer() {
                 manualTotalWithdraw: store.manualTotalWithdraw,
               }),
             );
+          }
+
+          const hasSupportContactInput = SUPPORT_CONTACT_KEYS.some(
+            (key) => input[key] !== undefined,
+          );
+          if (hasSupportContactInput) {
+            const currentContacts = getSupportContactsFromStore(store);
+            const nextContacts = {
+              supportWhatsappEnabled:
+                input.supportWhatsappEnabled !== undefined
+                  ? Boolean(input.supportWhatsappEnabled)
+                  : currentContacts.supportWhatsappEnabled,
+              supportWhatsapp:
+                input.supportWhatsapp !== undefined
+                  ? String(input.supportWhatsapp).trim()
+                  : currentContacts.supportWhatsapp,
+              supportWhatsappLabel:
+                input.supportWhatsappLabel !== undefined
+                  ? String(input.supportWhatsappLabel).trim()
+                  : currentContacts.supportWhatsappLabel,
+              supportTelegramEnabled:
+                input.supportTelegramEnabled !== undefined
+                  ? Boolean(input.supportTelegramEnabled)
+                  : currentContacts.supportTelegramEnabled,
+              supportTelegram:
+                input.supportTelegram !== undefined
+                  ? String(input.supportTelegram).trim()
+                  : currentContacts.supportTelegram,
+              supportTelegramLabel:
+                input.supportTelegramLabel !== undefined
+                  ? String(input.supportTelegramLabel).trim()
+                  : currentContacts.supportTelegramLabel,
+              supportTelegramChannelEnabled:
+                input.supportTelegramChannelEnabled !== undefined
+                  ? Boolean(input.supportTelegramChannelEnabled)
+                  : currentContacts.supportTelegramChannelEnabled,
+              supportTelegramChannel:
+                input.supportTelegramChannel !== undefined
+                  ? String(input.supportTelegramChannel).trim()
+                  : currentContacts.supportTelegramChannel,
+              supportTelegramChannelLabel:
+                input.supportTelegramChannelLabel !== undefined
+                  ? String(input.supportTelegramChannelLabel).trim()
+                  : currentContacts.supportTelegramChannelLabel,
+              supportEmailEnabled:
+                input.supportEmailEnabled !== undefined
+                  ? Boolean(input.supportEmailEnabled)
+                  : currentContacts.supportEmailEnabled,
+              supportEmail:
+                input.supportEmail !== undefined
+                  ? String(input.supportEmail).trim()
+                  : currentContacts.supportEmail,
+              supportEmailLabel:
+                input.supportEmailLabel !== undefined
+                  ? String(input.supportEmailLabel).trim()
+                  : currentContacts.supportEmailLabel,
+            };
+            store.supportContacts = nextContacts;
+            storeUpdated = true;
+            await syncSetting("support_contacts", JSON.stringify(nextContacts));
           }
           if (storeUpdated) {
             saveDataStore(store);
@@ -2794,13 +3144,19 @@ async function startServer() {
             updatedSub.status === "approved" ||
             updatedSub.status === "rejected"
           ) {
-            const idVal = dbEq ? dbEq[1] : null;
+            const idVal =
+              (dbEq && dbEq[0] === "id" ? dbEq[1] : null) ||
+              (dbEqs?.find((r) => r && r[0] === "id")?.[1] ?? null);
             if (idVal) {
               const { data: submission } = await supabase
                 .from("submissions")
                 .select("*")
                 .eq("id", idVal)
                 .single();
+              if (submission && submission.worker_id) {
+                reviewedWorkerIdForRatingCheck = submission.worker_id;
+                reviewedSubNextStatusForRatingCheck = updatedSub.status;
+              }
               if (submission && submission.status === "pending") {
                 let subProofExtra: any = {};
                 try {
@@ -3173,6 +3529,18 @@ async function startServer() {
         );
       }
 
+      if (
+        table === "submissions" &&
+        method === "update" &&
+        reviewedWorkerIdForRatingCheck &&
+        reviewedSubNextStatusForRatingCheck === "rejected"
+      ) {
+        await evaluateAndAutoBlockLowRatingUser(
+          reviewedWorkerIdForRatingCheck,
+          extractClientIp(req),
+        );
+      }
+
       // Map backend-to-frontend transaction types to keep the frontend completely happy
       let modifiedData = data;
       if (table === "advertisements" && data) {
@@ -3398,6 +3766,37 @@ async function startServer() {
           if (memFilter && !memFilter(modifiedData)) {
             modifiedData = null;
           }
+        }
+      }
+
+      if (table === "profiles" && modifiedData) {
+        try {
+          const profileItems = Array.isArray(modifiedData)
+            ? modifiedData
+            : [modifiedData];
+          const ids = Array.from(
+            new Set(profileItems.map((p: any) => p?.id || p?.uid).filter(Boolean)),
+          ) as string[];
+          if (ids.length > 0) {
+            const ratingsMap = await computeUserRatingsMap(ids);
+            const enrichProfileWithRating = (p: any) => {
+              if (!p || typeof p !== "object") return p;
+              const pid = p.id || p.uid;
+              const st = pid ? ratingsMap.get(pid) : undefined;
+              return {
+                ...p,
+                rating: st ? st.rating : 100,
+                approvedCount: st ? st.approvedCount : 0,
+                rejectedCount: st ? st.rejectedCount : 0,
+                reviewedCount: st ? st.reviewedCount : 0,
+              };
+            };
+            modifiedData = Array.isArray(modifiedData)
+              ? modifiedData.map(enrichProfileWithRating)
+              : enrichProfileWithRating(modifiedData);
+          }
+        } catch (ratingErr) {
+          console.error("Failed to attach rating to profile response:", ratingErr);
         }
       }
 
@@ -3974,12 +4373,15 @@ async function startServer() {
       const typeFilter = (req.query.type as string) || "All";
       const sortOrder = (req.query.sort as string) || "newest";
       const duplicateIPs = req.query.duplicateIPs === "true";
+      const lowRatingOnly = req.query.lowRating === "true";
 
       const offset = (page - 1) * limit;
       const fromIndex = offset;
       const toIndex = offset + limit - 1;
 
-      const isInitialLoad = page === 1 && !search && typeFilter === "All" && !duplicateIPs;
+      const isInitialLoad = page === 1 && !search && typeFilter === "All" && !duplicateIPs && !lowRatingOnly;
+
+      const allRatingsMap = await computeUserRatingsMap();
 
       // --- OPTIMIZATION 1: CALCULATE STATS EFFICIENTLY ---
       let totalUsersCount, totalJobsCount, pendingTxsCount, pendingSubCount;
@@ -4166,21 +4568,90 @@ async function startServer() {
           }
         }
 
-        if (sortOrder === "balance_high") {
-          usersQuery = usersQuery.order("earningBalance", { ascending: false });
-        } else if (sortOrder === "balance_low") {
-          usersQuery = usersQuery.order("earningBalance", { ascending: true });
+        const needsRatingSortOrFilter =
+          lowRatingOnly || sortOrder === "rating_low" || sortOrder === "rating_high";
+
+        if (needsRatingSortOrFilter) {
+          let emptyResult = false;
+          if (lowRatingOnly) {
+            const lowRatingIds = Array.from(allRatingsMap.entries())
+              .filter(([, st]) => st.rating < 100)
+              .map(([uid]) => uid);
+            if (lowRatingIds.length > 0) {
+              usersQuery = usersQuery.in("id", lowRatingIds);
+            } else {
+              emptyResult = true;
+            }
+          }
+
+          if (emptyResult) {
+            totalItems = 0;
+            mappedData = [];
+          } else {
+            const { data, error } = await usersQuery;
+            if (error) throw error;
+
+            const enriched = (data || []).map((u: any) => {
+              const st = allRatingsMap.get(u.id);
+              return {
+                ...u,
+                uid: u.id,
+                rating: st ? st.rating : 100,
+                approvedCount: st ? st.approvedCount : 0,
+                rejectedCount: st ? st.rejectedCount : 0,
+                reviewedCount: st ? st.reviewedCount : 0,
+              };
+            });
+
+            enriched.sort((a: any, b: any) => {
+              if (sortOrder === "rating_high") {
+                if (b.rating !== a.rating) return b.rating - a.rating;
+                if (b.approvedCount !== a.approvedCount) return b.approvedCount - a.approvedCount;
+              } else if (sortOrder === "balance_high") {
+                return (Number(b.earningBalance) || 0) - (Number(a.earningBalance) || 0);
+              } else if (sortOrder === "balance_low") {
+                return (Number(a.earningBalance) || 0) - (Number(b.earningBalance) || 0);
+              } else {
+                // Default for rating_low or lowRatingOnly: lowest rating first
+                if (a.rating !== b.rating) return a.rating - b.rating;
+                if (b.rejectedCount !== a.rejectedCount) return b.rejectedCount - a.rejectedCount;
+              }
+              return (
+                new Date(b.createdAt || 0).getTime() -
+                new Date(a.createdAt || 0).getTime()
+              );
+            });
+
+            totalItems = enriched.length;
+            mappedData = enriched.slice(fromIndex, toIndex + 1);
+          }
         } else {
-          usersQuery = usersQuery.order("createdAt", { ascending: false });
+          if (sortOrder === "balance_high") {
+            usersQuery = usersQuery.order("earningBalance", { ascending: false });
+          } else if (sortOrder === "balance_low") {
+            usersQuery = usersQuery.order("earningBalance", { ascending: true });
+          } else {
+            usersQuery = usersQuery.order("createdAt", { ascending: false });
+          }
+
+          usersQuery = usersQuery.range(fromIndex, toIndex);
+
+          const { data, count, error } = await usersQuery;
+          if (error) throw error;
+
+          totalItems = count || 0;
+          mappedData = (data || []).map((u: any) => {
+            const st = allRatingsMap.get(u.id);
+            return {
+              ...u,
+              uid: u.id,
+              rating: st ? st.rating : 100,
+              approvedCount: st ? st.approvedCount : 0,
+              rejectedCount: st ? st.rejectedCount : 0,
+              reviewedCount: st ? st.reviewedCount : 0,
+            };
+          });
         }
-
-        usersQuery = usersQuery.range(fromIndex, toIndex);
-
-        const { data, count, error } = await usersQuery;
-        if (error) throw error;
-
-        totalItems = count || 0;
-        mappedData = (data || []).map((u) => ({ ...u, uid: u.id }));
 
       } else if (tab === "jobs") {
         let jobsQuery = supabase
@@ -4494,7 +4965,17 @@ async function startServer() {
         if (error) throw error;
 
         totalItems = count || 0;
-        mappedData = (data || []).map((u) => ({ ...u, uid: u.id }));
+        mappedData = (data || []).map((u: any) => {
+          const st = allRatingsMap.get(u.id);
+          return {
+            ...u,
+            uid: u.id,
+            rating: st ? st.rating : 100,
+            approvedCount: st ? st.approvedCount : 0,
+            rejectedCount: st ? st.rejectedCount : 0,
+            reviewedCount: st ? st.reviewedCount : 0,
+          };
+        });
       }
 
 
@@ -4545,23 +5026,31 @@ async function startServer() {
             target2Referrals: configSnap.target_2_referrals || 0,
             target2Reward: configSnap.target_2_reward || 0,
             referralDomainUrl: store.referralDomainUrl || "https://ahtaskpay.onrender.com",
+            ...getSupportContactsFromStore(store),
           }
-        : null;
+        : { id: "config", ...getSupportContactsFromStore(store) };
 
       const isServiceRoleKeyReady =
         !!(process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY) &&
         (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY) !==
           process.env.VITE_SUPABASE_ANON_KEY;
 
-      const { data: allIps } = await supabase.from("profiles").select("last_ip_address, isBlocked, account_status");
+      const { data: allIps } = await supabase.from("profiles").select("id, last_ip_address, isBlocked, account_status");
       const duplicateIPCounts: Record<string, number> = {};
       const activeIPCounts: Record<string, number> = {};
-      (allIps || []).forEach(u => {
+      let lowRatingUsersCount = 0;
+      (allIps || []).forEach((u: any) => {
         const ip = u.last_ip_address;
         if (ip && typeof ip === 'string' && ip !== 'N/A' && ip.trim() !== '') {
           duplicateIPCounts[ip] = (duplicateIPCounts[ip] || 0) + 1;
           if (u.isBlocked !== true && u.account_status !== 'deleted') {
             activeIPCounts[ip] = (activeIPCounts[ip] || 0) + 1;
+          }
+        }
+        if (u.isBlocked !== true && u.account_status !== 'deleted' && u.account_status !== 'pending_deletion') {
+          const st = allRatingsMap.get(u.id);
+          if (st && st.rating < 100) {
+            lowRatingUsersCount += 1;
           }
         }
       });
@@ -4591,6 +5080,8 @@ async function startServer() {
       );
 
       const userIpLogs = await loadUserIpLogs();
+      const adminRatingAlerts = await loadAdminRatingAlerts();
+      const unreadRatingAlerts = adminRatingAlerts.filter((a) => !a.isRead);
 
       res.json({
         config: safeConfig,
@@ -4610,6 +5101,8 @@ async function startServer() {
           hasPendingAds,
           hasPendingDeletions,
           hasPendingAccountChanges,
+          lowRatingUsersCount,
+          lowRatingAlertsCount: unreadRatingAlerts.length,
         },
         activeTab: tab,
         page,
@@ -4620,6 +5113,7 @@ async function startServer() {
         data: mappedData,
         userIpLogs: tab === "users" || tab === "deletions" ? userIpLogs : undefined,
         accountChangeRequests: tab === "deletions" ? accountChangeRequests : undefined,
+        adminRatingAlerts: unreadRatingAlerts.slice(0, 30),
         supabaseServiceRoleReady: isServiceRoleKeyReady,
       });
 
@@ -5930,6 +6424,7 @@ async function startServer() {
               status: "active",
               details: "Telegram bot connection verified successfully",
               code: "TESTCODE",
+              ip: "103.0.0.1",
             })
           : `✅ <b>AH Task Pay Telegram Test</b>\n\nBot connection verified by Admin (${escapeTelegramHtml(adminUser.email || "Admin")}).`;
 
@@ -6417,6 +6912,30 @@ async function startServer() {
       await saveAccountChangeRequests(nextList);
 
       return res.json({ success: true, request: updatedItem });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/admin/rating-alerts/dismiss", async (req, res) => {
+    try {
+      const adminUser = await verifyStrictAdmin(req);
+      if (!adminUser) {
+        return res.status(403).json({ error: "Admin authorization required" });
+      }
+      const { id, all } = req.body || {};
+      const alerts = await loadAdminRatingAlerts();
+      const updated = alerts.map((a) => {
+        if (all === true || (id && a.id === id)) {
+          return { ...a, isRead: true };
+        }
+        return a;
+      });
+      await saveAdminRatingAlerts(updated);
+      return res.json({
+        success: true,
+        adminRatingAlerts: updated.filter((a) => !a.isRead).slice(0, 30),
+      });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }

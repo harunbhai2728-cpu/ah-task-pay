@@ -15,7 +15,8 @@ export type TelegramTopicKey =
   | 'ad_post'
   | 'balance_transfer'
   | 'redeem_code'
-  | 'referral';
+  | 'referral'
+  | 'low_rating_block';
 
 export const notifyTelegramEvent = async (
   topic: TelegramTopicKey,

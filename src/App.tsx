@@ -30,9 +30,14 @@ import { supabase } from './lib/supabase';
 import ForgotPassword from './pages/ForgotPassword';
 import ProfileSettings from './pages/ProfileSettings';
 import { TermsPrivacy } from './pages/TermsPrivacy';
+import { getResolvedSupportContacts } from './lib/supportLinks';
 
 function PrivateRoute({ children, requiredAdmin }: { children: React.ReactNode, requiredAdmin?: boolean }) {
-  const { user, profile, loading, isAdmin, error } = useAuth();
+  const { user, profile, systemConfig, loading, isAdmin, error } = useAuth();
+  const supportContacts = React.useMemo(
+    () => getResolvedSupportContacts(systemConfig),
+    [systemConfig]
+  );
   
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center bg-[#EFF4FC] dark:bg-[#040C24] transition-colors">
@@ -87,36 +92,44 @@ function PrivateRoute({ children, requiredAdmin }: { children: React.ReactNode, 
                If you have any questions, please contact our support team.
              </p>
            </div>
-           <a
-               href="https://wa.me/8801870866189"
-               target="_blank"
-               rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg"
-            >
-              Contact WhatsApp Support
-            </a>
-           <a
-               href="https://t.me/ahtaskpay_owner"
-               target="_blank"
-               rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-[#0B3D9E] hover:bg-[#07266E] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Telegram Support
-            </a>
-           <a 
-              href="https://t.me/ahtaskpay" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Telegram Channel
-            </a>
-           <a 
-              href="mailto:ahtaskpay@gmail.com" 
-              className="w-full inline-block py-3.5 bg-slate-700 hover:bg-slate-800 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Email Support
-            </a>
+           {supportContacts.whatsapp.enabled && (
+             <a
+                 href={supportContacts.whatsapp.url}
+                 target="_blank"
+                 rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg"
+              >
+                {supportContacts.whatsapp.label}
+              </a>
+           )}
+           {supportContacts.telegram.enabled && (
+             <a
+                 href={supportContacts.telegram.url}
+                 target="_blank"
+                 rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-[#0B3D9E] hover:bg-[#07266E] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.telegram.label}
+              </a>
+           )}
+           {supportContacts.telegramChannel.enabled && (
+             <a 
+                href={supportContacts.telegramChannel.url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.telegramChannel.label}
+              </a>
+           )}
+           {supportContacts.email.enabled && (
+             <a 
+                href={supportContacts.email.href} 
+                className="w-full inline-block py-3.5 bg-slate-700 hover:bg-slate-800 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.email.label}
+              </a>
+           )}
            <button 
              onClick={() => supabase.auth.signOut().then(() => window.location.href = '/')}
              className="w-full py-3.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm mt-3 shadow-lg"
@@ -149,36 +162,44 @@ function PrivateRoute({ children, requiredAdmin }: { children: React.ReactNode, 
                If you think this is a mistake, please contact our support team.
              </p>
            </div>
-           <a 
-              href="https://wa.me/8801870866189" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg"
-            >
-              Contact WhatsApp Support
-            </a>
-           <a 
-              href="https://t.me/ahtaskpay_owner" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-[#0B3D9E] hover:bg-[#07266E] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Telegram Support
-            </a>
-           <a 
-              href="https://t.me/ahtaskpay" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="w-full inline-block py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Telegram Channel
-            </a>
-           <a 
-              href="mailto:ahtaskpay@gmail.com" 
-              className="w-full inline-block py-3.5 bg-slate-700 hover:bg-slate-800 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
-            >
-              Email Support
-            </a>
+           {supportContacts.whatsapp.enabled && (
+             <a 
+                href={supportContacts.whatsapp.url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg"
+              >
+                {supportContacts.whatsapp.label}
+              </a>
+           )}
+           {supportContacts.telegram.enabled && (
+             <a 
+                href={supportContacts.telegram.url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-[#0B3D9E] hover:bg-[#07266E] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.telegram.label}
+              </a>
+           )}
+           {supportContacts.telegramChannel.enabled && (
+             <a 
+                href={supportContacts.telegramChannel.url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="w-full inline-block py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.telegramChannel.label}
+              </a>
+           )}
+           {supportContacts.email.enabled && (
+             <a 
+                href={supportContacts.email.href} 
+                className="w-full inline-block py-3.5 bg-slate-700 hover:bg-slate-800 text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm shadow-lg mt-2"
+              >
+                {supportContacts.email.label}
+              </a>
+           )}
            <button 
              onClick={() => supabase.auth.signOut().then(() => window.location.href = '/')}
              className="w-full py-3.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-2xl font-black transition-all uppercase tracking-widest text-sm mt-3 shadow-lg"

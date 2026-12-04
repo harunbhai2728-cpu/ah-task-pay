@@ -37,6 +37,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const fetchConfig = async () => {
     try {
+      const { data: proxyConfig, error: proxyError } = await supabase
+        .from('system_config')
+        .select('*')
+        .eq('id', 'config')
+        .maybeSingle();
+
+      if (!proxyError && proxyConfig) {
+        setSystemConfig(proxyConfig);
+        return;
+      }
+
       const { data } = await supabase.from('system_configuration').select('*').eq('id', 1).maybeSingle();
       if (data) {
         setSystemConfig({
@@ -246,17 +257,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user.id}` },
         (payload) => {
-          // Update profile state directly or re-fetch
           setProfile(prev => {
             if (!prev) return null;
-            return { ...prev, ...payload.new };
+            return {
+              ...prev,
+              ...payload.new,
+              rating: prev.rating,
+              approvedCount: prev.approvedCount,
+              rejectedCount: prev.rejectedCount,
+              reviewedCount: prev.reviewedCount,
+            };
           });
+        }
+      )
+      .subscribe();
+
+    // Subscribe to realtime submission updates so rating refreshes immediately on approve/reject
+    const subChannel = supabase.channel(`public:submissions:worker_id=eq.${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'submissions', filter: `worker_id=eq.${user.id}` },
+        () => {
+          fetchProfile(user);
         }
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
+      supabase.removeChannel(subChannel);
     };
   }, [user]);
 
