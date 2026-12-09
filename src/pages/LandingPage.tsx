@@ -241,7 +241,7 @@ export function LandingPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 transition-colors">
         <div className="animate-spin rounded-full h-12 w-12 border-t-4 border-b-4 border-[#0B3D9E] dark:border-orange-500 mb-4" />
-        <p className="text-slate-500 dark:text-slate-400 font-semibold text-[1.4rem]">
+        <p className="text-slate-500 dark:text-slate-400 font-semibold text-[1.5rem]">
           Loading AH Task Pay...
         </p>
       </div>
@@ -261,14 +261,14 @@ export function LandingPage() {
       >
         {/* Subtle Architectural Background Depth Shapes */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -top-32 -left-24 w-[38rem] h-[38rem] rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="absolute top-12 right-0 w-[44rem] h-[44rem] rounded-full bg-sky-400/10 blur-3xl" />
-          <div className="absolute bottom-0 inset-x-0 h-24 bg-gradient-to-t from-[#03133D]/40 to-transparent" />
+          <div className="absolute -top-32 -left-24 w-[48rem] h-[48rem] rounded-full bg-blue-400/10 blur-3xl" />
+          <div className="absolute top-12 right-0 w-[56rem] h-[56rem] rounded-full bg-sky-400/10 blur-3xl" />
+          <div className="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#03133D]/40 to-transparent" />
         </div>
 
         {/* 3-Zone Top Navigation Bar */}
-        <header className="relative z-30 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-5">
-          <div className="flex items-center justify-between gap-2 sm:gap-6 lg:gap-8">
+        <header className="relative z-30 max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12 py-4 sm:py-6">
+          <div className="flex items-center justify-between gap-4 sm:gap-8">
             {/* Zone 1: Brand Mark */}
             <a
               href="#hero"
@@ -285,67 +285,67 @@ export function LandingPage() {
             {/* Zone 2: Single-Line Navigation Links */}
             <nav
               aria-label="Primary Navigation"
-              className="hidden md:flex items-center gap-6 lg:gap-8 text-[1.4rem] font-medium text-blue-100"
+              className="hidden md:flex items-center gap-7 lg:gap-10 text-[1.5rem] font-semibold text-blue-100"
             >
               <button
                 type="button"
                 onClick={() => scrollToSection('hero')}
-                className="px-3.5 py-1.5 rounded-lg bg-white/15 text-white font-semibold whitespace-nowrap shrink-0 transition-colors hover:bg-white/20 cursor-pointer"
+                className="text-white underline decoration-[#F97316] decoration-2 underline-offset-8 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Home
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('popular-tasks')}
-                className="hover:text-white underline-offset-4 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="hover:text-white underline-offset-8 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Tasks
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('how-it-works')}
-                className="hover:text-white underline-offset-4 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="hover:text-white underline-offset-8 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 How It Works
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('faq')}
-                className="hover:text-white underline-offset-4 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="hover:text-white underline-offset-8 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 FAQ
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('contact')}
-                className="hover:text-white underline-offset-4 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="hover:text-white underline-offset-8 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Contact
               </button>
             </nav>
 
             {/* Zone 3: Theme Toggle + Auth Actions + Mobile Toggle */}
-            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-[3.8rem] h-[3.8rem] sm:w-[4.2rem] sm:h-[4.2rem] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                {theme === 'dark' ? <Sun className="w-[1.8rem] h-[1.8rem]" /> : <Moon className="w-[1.8rem] h-[1.8rem]" />}
               </button>
 
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center px-2.5 sm:px-5 py-2 sm:py-2.5 rounded-xl border border-white/35 bg-white/10 hover:bg-white/20 text-white font-semibold text-[1.15rem] sm:text-[1.4rem] whitespace-nowrap shrink-0 transition-colors"
+                className="inline-flex items-center justify-center px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl border border-white/35 bg-white/10 hover:bg-white/20 text-white font-semibold text-[1.35rem] sm:text-[1.45rem] whitespace-nowrap shrink-0 transition-colors"
               >
                 Login
               </Link>
 
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center px-2.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.15rem] sm:text-[1.4rem] shadow-md shadow-orange-950/30 whitespace-nowrap shrink-0 transition-all"
+                className="inline-flex items-center justify-center px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.35rem] sm:text-[1.45rem] shadow-md shadow-orange-950/30 whitespace-nowrap shrink-0 transition-all"
               >
                 Register
               </Link>
@@ -355,9 +355,9 @@ export function LandingPage() {
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="md:hidden w-[3.8rem] h-[3.8rem] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
             </div>
           </div>
@@ -403,9 +403,9 @@ export function LandingPage() {
         </header>
 
         {/* Hero Content & Admin-Configured Login Banner Slot */}
-        <section className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pt-10 sm:pb-28 lg:pb-32">
-          <div className="max-w-4xl mx-auto text-center space-y-5 sm:space-y-6">
-            <h1 className="font-display font-extrabold text-[2.85rem] sm:text-[4.4rem] lg:text-[5.2rem] leading-[1.12] tracking-tight text-white [text-wrap:balance]">
+        <section className="relative z-20 max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12 pt-8 pb-24 sm:pt-14 sm:pb-32 lg:pt-16 lg:pb-36">
+          <div className="max-w-[92rem] mx-auto text-center space-y-6 sm:space-y-7">
+            <h1 className="font-display font-extrabold text-[3rem] sm:text-[4.8rem] lg:text-[5.8rem] leading-[1.1] tracking-tight text-white [text-wrap:balance]">
               {systemConfig?.loginTitle ? (
                 <span dangerouslySetInnerHTML={{ __html: systemConfig.loginTitle }} />
               ) : (
@@ -416,24 +416,24 @@ export function LandingPage() {
               )}
             </h1>
 
-            <p className="text-[1.45rem] sm:text-[1.8rem] text-blue-100/90 leading-relaxed max-w-2xl mx-auto">
+            <p className="text-[1.5rem] sm:text-[1.85rem] lg:text-[2rem] text-blue-100/90 leading-relaxed max-w-[74rem] mx-auto">
               Earn Bangladeshi Taka (৳) through simple verified tasks, anytime and anywhere — or
               promote your business with real human engagement.
             </p>
 
             {/* Hero CTAs */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-4 pt-3">
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-3 sm:py-3.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.35rem] sm:text-[1.5rem] shadow-xl shadow-orange-950/35 hover:-translate-y-0.5 transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2.5 px-7 sm:px-9 py-4 sm:py-4.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.45rem] sm:text-[1.6rem] shadow-xl shadow-orange-950/35 hover:-translate-y-0.5 transition-all whitespace-nowrap shrink-0"
               >
                 <span>Get Started Free</span>
-                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                <ArrowRight className="w-[1.8rem] h-[1.8rem]" />
               </Link>
 
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-3 sm:py-3.5 rounded-full border border-white/40 bg-white/10 hover:bg-white/20 text-white font-bold text-[1.35rem] sm:text-[1.5rem] transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-7 sm:px-9 py-4 sm:py-4.5 rounded-full border border-white/40 bg-white/10 hover:bg-white/20 text-white font-bold text-[1.45rem] sm:text-[1.6rem] transition-all whitespace-nowrap shrink-0"
               >
                 <span>Login</span>
               </Link>
@@ -441,15 +441,15 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => scrollToSection('how-it-works')}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-full border border-white/30 bg-white/5 hover:bg-white/15 text-white font-semibold text-[1.35rem] sm:text-[1.5rem] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-4 sm:py-4.5 rounded-full border border-white/30 bg-white/5 hover:bg-white/15 text-white font-semibold text-[1.45rem] sm:text-[1.6rem] transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <PlayCircle className="w-4 h-4 sm:w-5 sm:h-5 text-[#FB923C]" />
+                <PlayCircle className="w-[2rem] h-[2rem] text-[#FB923C]" />
                 <span>How it Works</span>
               </button>
             </div>
 
             {/* Clean Unboxed Trust Metadata */}
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[1.3rem] text-blue-200/85 font-medium">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[1.4rem] text-blue-200/90 font-medium">
               <span>Instant bKash &amp; Nagad Payouts</span>
               <span aria-hidden="true" className="text-blue-300/60">
                 ·
@@ -462,15 +462,15 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Admin-Configured Login Page Banner (Appears directly here when set in Admin Panel) */}
+          {/* Admin-Configured Login Page Banner */}
           {systemConfig?.loginBannerUrl && !promoBannerError && (
-            <div className="mt-10 max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl ring-1 ring-white/20 bg-[#051F5E]">
+            <div className="mt-12 max-w-[96rem] mx-auto rounded-3xl overflow-hidden shadow-2xl ring-1 ring-white/20 bg-[#051F5E]">
               <img
                 src={systemConfig.loginBannerUrl}
                 alt="AH Task Pay Promotional Banner"
                 referrerPolicy="no-referrer"
                 onError={() => setPromoBannerError(true)}
-                className="w-full h-auto object-cover max-h-[460px] block"
+                className="w-full h-auto block"
               />
             </div>
           )}
@@ -482,61 +482,61 @@ export function LandingPage() {
          =================================================================== */}
       <section
         aria-label="Live Platform Statistics"
-        className="relative z-30 max-w-6xl mx-auto px-4 sm:px-6 -mt-14 sm:-mt-16"
+        className="relative z-30 max-w-[118rem] mx-auto px-4 sm:px-8 -mt-14 sm:-mt-16"
       >
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl shadow-slate-900/10 dark:shadow-black/40 border border-slate-200/80 dark:border-slate-700/80 overflow-hidden">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl lg:rounded-3xl shadow-xl shadow-slate-900/10 dark:shadow-black/40 border border-slate-200/80 dark:border-slate-700/80 overflow-hidden">
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200/80 dark:divide-slate-700/80">
             {/* Stat 1: Happy Members */}
-            <div className="flex items-center gap-4 px-6 py-5 sm:py-6">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/50 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center shrink-0">
-                <Users className="w-7 h-7" />
+            <div className="flex items-center gap-5 px-7 py-6 sm:py-7">
+              <div className="w-[5.2rem] h-[5.2rem] rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/50 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Users className="w-[2.6rem] h-[2.6rem]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[1.25rem] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-semibold text-slate-500 dark:text-slate-400">
                   Register &amp; Join
                 </p>
-                <p className="font-display text-[2.6rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
+                <p className="font-display text-[3rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
                   <AnimatedNumber value={stats.totalUsers} />
                   {stats.totalUsers > 0 ? '+' : ''}
                 </p>
-                <p className="text-[1.25rem] font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-medium text-slate-500 dark:text-slate-400">
                   Happy Members
                 </p>
               </div>
             </div>
 
             {/* Stat 2: Total Paid Out */}
-            <div className="flex items-center gap-4 px-6 py-5 sm:py-6">
-              <div className="w-14 h-14 rounded-2xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-800/50 text-[#F97316] dark:text-orange-400 flex items-center justify-center shrink-0">
-                <Zap className="w-7 h-7" />
+            <div className="flex items-center gap-5 px-7 py-6 sm:py-7">
+              <div className="w-[5.2rem] h-[5.2rem] rounded-2xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-800/50 text-[#F97316] dark:text-orange-400 flex items-center justify-center shrink-0">
+                <Zap className="w-[2.6rem] h-[2.6rem]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[1.25rem] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-semibold text-slate-500 dark:text-slate-400">
                   Get Paid Fast
                 </p>
-                <p className="font-display text-[2.6rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
+                <p className="font-display text-[3rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
                   ৳<AnimatedNumber value={stats.totalWithdraw} />
                 </p>
-                <p className="text-[1.25rem] font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-medium text-slate-500 dark:text-slate-400">
                   Total Paid Out
                 </p>
               </div>
             </div>
 
             {/* Stat 3: Completed Tasks */}
-            <div className="flex items-center gap-4 px-6 py-5 sm:py-6">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-800/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-7 h-7" />
+            <div className="flex items-center gap-5 px-7 py-6 sm:py-7">
+              <div className="w-[5.2rem] h-[5.2rem] rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-800/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-[2.6rem] h-[2.6rem]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[1.25rem] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-semibold text-slate-500 dark:text-slate-400">
                   Completed Tasks
                 </p>
-                <p className="font-display text-[2.6rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
+                <p className="font-display text-[3rem] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">
                   <AnimatedNumber value={stats.completedTasks} />
                   {stats.completedTasks > 0 ? '+' : ''}
                 </p>
-                <p className="text-[1.25rem] font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-[1.35rem] font-medium text-slate-500 dark:text-slate-400">
                   Tasks Finished · {stats.totalJobs.toLocaleString()} Active Jobs
                 </p>
               </div>
@@ -548,30 +548,29 @@ export function LandingPage() {
       {/* ===================================================================
           POPULAR TASKS (LIVE MARKETPLACE PREVIEW)
          =================================================================== */}
-      <section id="popular-tasks" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20 pb-14">
-        {/* Centered Header Flanked by Subtle Orange Rules */}
-        <div className="text-center max-w-2xl mx-auto mb-10 space-y-2.5">
+      <section id="popular-tasks" className="max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12 pt-20 pb-16">
+        <div className="text-center max-w-[74rem] mx-auto mb-12 space-y-3">
           <div className="flex items-center justify-center gap-4">
-            <span className="h-[2px] w-12 bg-gradient-to-r from-transparent to-[#F97316]" aria-hidden="true" />
-            <h2 className="font-display font-extrabold text-[2.6rem] sm:text-[3.2rem] text-slate-900 dark:text-white tracking-tight">
+            <span className="h-[2px] w-14 bg-gradient-to-r from-transparent to-[#F97316]" aria-hidden="true" />
+            <h2 className="font-display font-extrabold text-[2.8rem] sm:text-[3.6rem] text-slate-900 dark:text-white tracking-tight">
               Popular Tasks
             </h2>
-            <span className="h-[2px] w-12 bg-gradient-to-l from-transparent to-[#F97316]" aria-hidden="true" />
+            <span className="h-[2px] w-14 bg-gradient-to-l from-transparent to-[#F97316]" aria-hidden="true" />
           </div>
-          <p className="text-[1.5rem] text-slate-600 dark:text-slate-400">
+          <p className="text-[1.6rem] text-slate-600 dark:text-slate-400">
             Choose from a variety of live verified micro-tasks and start earning Taka (৳) today!
           </p>
         </div>
 
         {/* Live Tasks Grid */}
         {jobsLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[0, 1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 animate-pulse space-y-4"
+                className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-6 animate-pulse space-y-4"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3.5">
                   <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-slate-700 shrink-0" />
                   <div className="flex-1 space-y-2">
                     <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
@@ -579,13 +578,13 @@ export function LandingPage() {
                   </div>
                 </div>
                 <div className="h-2 bg-slate-100 dark:bg-slate-700 rounded-full" />
-                <div className="h-10 bg-slate-200 dark:bg-slate-700 rounded-xl" />
+                <div className="h-11 bg-slate-200 dark:bg-slate-700 rounded-xl" />
               </div>
             ))}
           </div>
         ) : displayedJobs.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {displayedJobs.map((job) => {
                 const totalSlots = job.totalSlots || job.maxWorkers || 1;
                 const filledSlots =
@@ -602,32 +601,32 @@ export function LandingPage() {
                 return (
                   <div
                     key={job.id}
-                    className="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-4"
+                    className="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-6 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-5"
                   >
                     <div className="space-y-4">
-                      <div className="flex items-start gap-3.5">
+                      <div className="flex items-start gap-4">
                         <div
-                          className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${visual.bg}`}
+                          className={`w-[4.6rem] h-[4.6rem] rounded-xl border flex items-center justify-center shrink-0 ${visual.bg}`}
                         >
-                          <TaskIcon className="w-6 h-6" />
+                          <TaskIcon className="w-[2.2rem] h-[2.2rem]" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-display font-bold text-[1.5rem] text-slate-900 dark:text-white leading-snug line-clamp-2">
+                          <h3 className="font-display font-bold text-[1.6rem] text-slate-900 dark:text-white leading-snug line-clamp-2">
                             {job.title}
                           </h3>
-                          <p className="font-display font-extrabold text-[1.85rem] text-slate-900 dark:text-orange-400 mt-1 tabular-nums">
+                          <p className="font-display font-extrabold text-[2rem] text-slate-900 dark:text-orange-400 mt-1 tabular-nums">
                             ৳{Number(job.pricePerWork || 0).toFixed(2).replace(/\.00$/, '')}
                           </p>
                         </div>
                       </div>
 
                       {/* Slot Availability & Progress */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[1.2rem] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[1.3rem] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                           <span>{availableSlots} slots left</span>
                           <span>{progress}% filled</span>
                         </div>
-                        <div className="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
                               isFull
@@ -643,13 +642,13 @@ export function LandingPage() {
                     </div>
 
                     {isFull ? (
-                      <span className="w-full py-2.5 text-center rounded-xl font-semibold text-[1.35rem] bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-600 cursor-not-allowed">
+                      <span className="w-full py-3 text-center rounded-xl font-semibold text-[1.4rem] bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-600 cursor-not-allowed">
                         Slot Full
                       </span>
                     ) : (
                       <Link
                         to="/login"
-                        className="w-full py-2.5 text-center rounded-xl font-bold text-[1.35rem] bg-[#F97316] hover:bg-[#EA580C] text-white shadow-xs transition-colors"
+                        className="w-full py-3 text-center rounded-xl font-bold text-[1.4rem] bg-[#F97316] hover:bg-[#EA580C] text-white shadow-xs transition-colors"
                       >
                         Apply Now
                       </Link>
@@ -659,52 +658,52 @@ export function LandingPage() {
               })}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
               {topJobs.length > 4 && (
                 <button
                   type="button"
                   onClick={() => setShowAllTopJobs((prev) => !prev)}
-                  className="px-6 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-[1.4rem] hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  className="px-7 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-[1.45rem] hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                 >
                   {showAllTopJobs ? 'Show Fewer Tasks' : `Show All ${topJobs.length} Top Tasks`}
                 </button>
               )}
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#07266E] hover:bg-[#0B3D9E] text-white font-semibold text-[1.4rem] transition-colors"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[#07266E] hover:bg-[#0B3D9E] text-white font-semibold text-[1.45rem] transition-colors"
               >
                 <span>Explore Full Marketplace</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-[1.6rem] h-[1.6rem]" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-[#07266E]/30 dark:border-slate-600 bg-white dark:bg-slate-800 text-[#07266E] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold text-[1.4rem] transition-colors"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl border border-[#07266E]/30 dark:border-slate-600 bg-white dark:bg-slate-800 text-[#07266E] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold text-[1.45rem] transition-colors"
               >
                 <span>Login</span>
               </Link>
             </div>
           </>
         ) : (
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-10 text-center max-w-2xl mx-auto space-y-4">
-            <Briefcase className="w-10 h-10 text-[#0B3D9E] dark:text-blue-400 mx-auto" />
-            <h3 className="font-display font-bold text-[1.9rem] text-slate-900 dark:text-white">
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-12 text-center max-w-[70rem] mx-auto space-y-5">
+            <Briefcase className="w-12 h-12 text-[#0B3D9E] dark:text-blue-400 mx-auto" />
+            <h3 className="font-display font-bold text-[2.2rem] text-slate-900 dark:text-white">
               Fresh Tasks Posted Daily
             </h3>
-            <p className="text-[1.45rem] text-slate-600 dark:text-slate-400">
+            <p className="text-[1.55rem] text-slate-600 dark:text-slate-400">
               Create your free account to browse all available micro-tasks or launch your own job
               campaign in minutes.
             </p>
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.4rem] transition-colors"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.5rem] transition-colors"
               >
                 <span>Create Free Account</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-[1.7rem] h-[1.7rem]" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-[1.4rem] transition-colors"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-[1.5rem] transition-colors"
               >
                 <span>Login</span>
               </Link>
@@ -718,15 +717,15 @@ export function LandingPage() {
          =================================================================== */}
       <section
         id="how-it-works"
-        className="bg-white dark:bg-slate-900/60 border-y border-slate-200/80 dark:border-slate-800 py-16 sm:py-20"
+        className="bg-white dark:bg-slate-900/60 border-y border-slate-200/80 dark:border-slate-800 py-20"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-            <div className="space-y-2 max-w-2xl">
-              <h2 className="font-display font-extrabold text-[2.6rem] sm:text-[3.2rem] text-slate-900 dark:text-white tracking-tight">
+        <div className="max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+            <div className="space-y-2.5 max-w-[72rem]">
+              <h2 className="font-display font-extrabold text-[2.8rem] sm:text-[3.6rem] text-slate-900 dark:text-white tracking-tight">
                 How AH Task Pay Works
               </h2>
-              <p className="text-[1.5rem] text-slate-600 dark:text-slate-400">
+              <p className="text-[1.6rem] text-slate-600 dark:text-slate-400">
                 Whether you want to earn daily income or promote your brand with real people, start
                 in three straightforward steps.
               </p>
@@ -736,14 +735,14 @@ export function LandingPage() {
             <div
               role="tablist"
               aria-label="Choose guide role"
-              className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 self-start md:self-auto"
+              className="inline-flex items-center p-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 self-start md:self-auto shrink-0"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeGuideTab === 'worker'}
                 onClick={() => setActiveGuideTab('worker')}
-                className={`px-4 py-2 rounded-lg text-[1.35rem] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-5 py-2.5 rounded-lg text-[1.45rem] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   activeGuideTab === 'worker'
                     ? 'bg-[#07266E] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -756,7 +755,7 @@ export function LandingPage() {
                 role="tab"
                 aria-selected={activeGuideTab === 'employer'}
                 onClick={() => setActiveGuideTab('employer')}
-                className={`px-4 py-2 rounded-lg text-[1.35rem] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-5 py-2.5 rounded-lg text-[1.45rem] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   activeGuideTab === 'employer'
                     ? 'bg-[#F97316] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -768,7 +767,7 @@ export function LandingPage() {
           </div>
 
           {activeGuideTab === 'worker' ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
               {[
                 {
                   step: '01. Create Your Free Account',
@@ -790,15 +789,15 @@ export function LandingPage() {
                 return (
                   <div
                     key={idx}
-                    className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-6 space-y-4"
+                    className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-7 space-y-4"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/50 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
-                      <StepIcon className="w-6 h-6" />
+                    <div className="w-[4.8rem] h-[4.8rem] rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/50 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
+                      <StepIcon className="w-[2.4rem] h-[2.4rem]" />
                     </div>
-                    <h3 className="font-display font-bold text-[1.75rem] text-slate-900 dark:text-white">
+                    <h3 className="font-display font-bold text-[1.9rem] text-slate-900 dark:text-white">
                       {item.step}
                     </h3>
-                    <p className="text-[1.45rem] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[1.5rem] text-slate-600 dark:text-slate-400 leading-relaxed">
                       {item.desc}
                     </p>
                   </div>
@@ -806,7 +805,7 @@ export function LandingPage() {
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
               {[
                 {
                   step: '01. Deposit Funds Easily',
@@ -828,15 +827,15 @@ export function LandingPage() {
                 return (
                   <div
                     key={idx}
-                    className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-6 space-y-4"
+                    className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-7 space-y-4"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-orange-50 dark:bg-orange-950/60 border border-orange-100 dark:border-orange-800/50 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
-                      <StepIcon className="w-6 h-6" />
+                    <div className="w-[4.8rem] h-[4.8rem] rounded-xl bg-orange-50 dark:bg-orange-950/60 border border-orange-100 dark:border-orange-800/50 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
+                      <StepIcon className="w-[2.4rem] h-[2.4rem]" />
                     </div>
-                    <h3 className="font-display font-bold text-[1.75rem] text-slate-900 dark:text-white">
+                    <h3 className="font-display font-bold text-[1.9rem] text-slate-900 dark:text-white">
                       {item.step}
                     </h3>
-                    <p className="text-[1.45rem] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[1.5rem] text-slate-600 dark:text-slate-400 leading-relaxed">
                       {item.desc}
                     </p>
                   </div>
@@ -850,9 +849,8 @@ export function LandingPage() {
       {/* ===================================================================
           PLATFORM FEATURES & SUPPORTED PAYMENT GATEWAYS
          =================================================================== */}
-      <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-14">
-        {/* Trust & Feature Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <section id="features" className="max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12 py-20 space-y-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
             {
               icon: ShieldCheck,
@@ -883,15 +881,15 @@ export function LandingPage() {
             return (
               <div
                 key={idx}
-                className="bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-6 space-y-3"
+                className="bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-7 space-y-3.5"
               >
-                <div className={`w-12 h-12 rounded-xl border flex items-center justify-center ${feat.tone}`}>
-                  <Icon className="w-6 h-6" />
+                <div className={`w-[4.8rem] h-[4.8rem] rounded-xl border flex items-center justify-center ${feat.tone}`}>
+                  <Icon className="w-[2.4rem] h-[2.4rem]" />
                 </div>
-                <h3 className="font-display font-bold text-[1.65rem] text-slate-900 dark:text-white">
+                <h3 className="font-display font-bold text-[1.8rem] text-slate-900 dark:text-white">
                   {feat.title}
                 </h3>
-                <p className="text-[1.4rem] text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-[1.45rem] text-slate-600 dark:text-slate-400 leading-relaxed">
                   {feat.desc}
                 </p>
               </div>
@@ -900,39 +898,39 @@ export function LandingPage() {
         </div>
 
         {/* Supported Bangladeshi Payment Methods Bar */}
-        <div className="bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-8">
-          <div className="space-y-1.5 text-center lg:text-left">
-            <h3 className="font-display font-bold text-[2rem] text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl lg:rounded-3xl p-7 sm:p-9 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="space-y-2 text-center lg:text-left">
+            <h3 className="font-display font-bold text-[2.2rem] text-slate-900 dark:text-white">
               Trusted Bangladeshi Payment Gateways
             </h3>
-            <p className="text-[1.45rem] text-slate-600 dark:text-slate-400">
+            <p className="text-[1.5rem] text-slate-600 dark:text-slate-400">
               Instant deposits and hassle-free withdrawals supported across all major mobile wallets.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
-            <div className="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div className="px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
               <BkashLogo size="md" showLabel />
             </div>
-            <div className="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div className="px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
               <NagadLogo size="md" showLabel />
             </div>
-            <div className="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div className="px-5 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70">
               <RechargeLogo size="md" showLabel />
             </div>
           </div>
         </div>
 
         {/* Dual Value Banners (Workers & Employers) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-gradient-to-br from-[#06256D] to-[#0B3D9E] rounded-3xl p-8 sm:p-10 text-white shadow-lg flex flex-col justify-between gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-7">
+          <div className="bg-gradient-to-br from-[#06256D] to-[#0B3D9E] rounded-3xl p-8 sm:p-11 text-white shadow-lg flex flex-col justify-between gap-7">
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center">
-                <Megaphone className="w-6 h-6 text-[#FB923C]" />
+              <div className="w-[4.8rem] h-[4.8rem] rounded-xl bg-white/15 flex items-center justify-center">
+                <Megaphone className="w-[2.4rem] h-[2.4rem] text-[#FB923C]" />
               </div>
-              <h3 className="font-display font-extrabold text-[2.6rem] leading-tight">
+              <h3 className="font-display font-extrabold text-[2.8rem] leading-tight">
                 Need Real People to Grow Your Brand?
               </h3>
-              <p className="text-[1.5rem] text-blue-100/90 leading-relaxed">
+              <p className="text-[1.55rem] text-blue-100/90 leading-relaxed">
                 Post micro-tasks and receive genuine reviews, video engagement, app installs, and
                 website visits from verified Bangladeshi users.
               </p>
@@ -940,23 +938,23 @@ export function LandingPage() {
             <div>
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.45rem] transition-colors"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.5rem] transition-colors"
               >
                 <span>Launch a Campaign</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-[1.7rem] h-[1.7rem]" />
               </Link>
             </div>
           </div>
 
-          <div className="bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 rounded-3xl p-8 sm:p-10 text-white shadow-lg flex flex-col justify-between gap-6">
+          <div className="bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 rounded-3xl p-8 sm:p-11 text-white shadow-lg flex flex-col justify-between gap-7">
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center">
-                <Wallet className="w-6 h-6 text-[#FB923C]" />
+              <div className="w-[4.8rem] h-[4.8rem] rounded-xl bg-white/10 flex items-center justify-center">
+                <Wallet className="w-[2.4rem] h-[2.4rem] text-[#FB923C]" />
               </div>
-              <h3 className="font-display font-extrabold text-[2.6rem] leading-tight">
+              <h3 className="font-display font-extrabold text-[2.8rem] leading-tight">
                 Earning Daily Income Made Simple
               </h3>
-              <p className="text-[1.5rem] text-slate-300 leading-relaxed">
+              <p className="text-[1.55rem] text-slate-300 leading-relaxed">
                 Complete quick online tasks from your phone or computer and cash out straight to
                 your bKash, Nagad, or mobile balance.
               </p>
@@ -964,10 +962,10 @@ export function LandingPage() {
             <div>
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-[1.45rem] transition-colors"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-[1.5rem] transition-colors"
               >
                 <span>Start Working Free</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-[1.7rem] h-[1.7rem]" />
               </Link>
             </div>
           </div>
@@ -979,21 +977,21 @@ export function LandingPage() {
          =================================================================== */}
       <section
         id="faq"
-        className="bg-white dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 py-16 sm:py-20"
+        className="bg-white dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 py-20"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="max-w-[126rem] mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* FAQ Column */}
           <div className="lg:col-span-7 space-y-6">
             <div className="space-y-2">
-              <h2 className="font-display font-extrabold text-[2.6rem] sm:text-[3rem] text-slate-900 dark:text-white tracking-tight">
+              <h2 className="font-display font-extrabold text-[2.8rem] sm:text-[3.4rem] text-slate-900 dark:text-white tracking-tight">
                 Frequently Asked Questions
               </h2>
-              <p className="text-[1.45rem] text-slate-600 dark:text-slate-400">
+              <p className="text-[1.55rem] text-slate-600 dark:text-slate-400">
                 Clear answers about tasks, verification, and local Taka (৳) payouts.
               </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {FAQ_ITEMS.map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
@@ -1005,17 +1003,17 @@ export function LandingPage() {
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                      className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-display font-bold text-[1.55rem] text-slate-900 dark:text-white hover:bg-slate-100/70 dark:hover:bg-slate-700/40 transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left font-display font-bold text-[1.65rem] text-slate-900 dark:text-white hover:bg-slate-100/70 dark:hover:bg-slate-700/40 transition-colors cursor-pointer"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
-                        className={`w-5 h-5 shrink-0 text-slate-500 transition-transform duration-200 ${
+                        className={`w-[2rem] h-[2rem] shrink-0 text-slate-500 transition-transform duration-200 ${
                           isOpen ? 'rotate-180 text-[#F97316]' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-5 pb-4 pt-1 text-[1.4rem] text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/60 dark:border-slate-700/60">
+                      <div className="px-6 pb-5 pt-2 text-[1.48rem] text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/60 dark:border-slate-700/60">
                         {item.a}
                       </div>
                     )}
@@ -1028,15 +1026,15 @@ export function LandingPage() {
           {/* Direct Support & Contact Column */}
           <div id="contact" className="lg:col-span-5 space-y-6">
             <div className="space-y-2">
-              <h2 className="font-display font-extrabold text-[2.6rem] sm:text-[3rem] text-slate-900 dark:text-white tracking-tight">
+              <h2 className="font-display font-extrabold text-[2.8rem] sm:text-[3.4rem] text-slate-900 dark:text-white tracking-tight">
                 Contact &amp; Support
               </h2>
-              <p className="text-[1.45rem] text-slate-600 dark:text-slate-400">
+              <p className="text-[1.55rem] text-slate-600 dark:text-slate-400">
                 Have questions or need help? Reach the official AH Task Pay team directly.
               </p>
             </div>
 
-            <div className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-6 space-y-3.5">
+            <div className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-6 space-y-4">
               {supportContacts.whatsapp.enabled && (
                 <a
                   href={supportContacts.whatsapp.url}
@@ -1044,20 +1042,20 @@ export function LandingPage() {
                   rel="noopener noreferrer"
                   className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-emerald-400 transition-colors group"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                      <MessageCircle className="w-5 h-5" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-[4.2rem] h-[4.2rem] rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-[2rem] h-[2rem]" />
                     </div>
                     <div>
-                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                      <p className="font-bold text-[1.55rem] text-slate-900 dark:text-white">
                         {supportContacts.whatsapp.label}
                       </p>
-                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                      <p className="text-[1.3rem] text-slate-500 dark:text-slate-400">
                         {supportContacts.whatsapp.subtitle}
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-500 transition-colors" />
+                  <ArrowRight className="w-[1.8rem] h-[1.8rem] text-slate-400 group-hover:text-emerald-500 transition-colors" />
                 </a>
               )}
 
@@ -1068,20 +1066,20 @@ export function LandingPage() {
                   rel="noopener noreferrer"
                   className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-sky-400 transition-colors group"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                      <Send className="w-5 h-5" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-[4.2rem] h-[4.2rem] rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                      <Send className="w-[2rem] h-[2rem]" />
                     </div>
                     <div>
-                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                      <p className="font-bold text-[1.55rem] text-slate-900 dark:text-white">
                         {supportContacts.telegram.label}
                       </p>
-                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                      <p className="text-[1.3rem] text-slate-500 dark:text-slate-400">
                         {supportContacts.telegram.handle}
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors" />
+                  <ArrowRight className="w-[1.8rem] h-[1.8rem] text-slate-400 group-hover:text-sky-500 transition-colors" />
                 </a>
               )}
 
@@ -1092,20 +1090,20 @@ export function LandingPage() {
                   rel="noopener noreferrer"
                   className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-blue-400 transition-colors group"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center">
-                      <Users className="w-5 h-5" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-[4.2rem] h-[4.2rem] rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#0B3D9E] dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <Users className="w-[2rem] h-[2rem]" />
                     </div>
                     <div>
-                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                      <p className="font-bold text-[1.55rem] text-slate-900 dark:text-white">
                         {supportContacts.telegramChannel.label}
                       </p>
-                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                      <p className="text-[1.3rem] text-slate-500 dark:text-slate-400">
                         Live updates &amp; task alerts
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" />
+                  <ArrowRight className="w-[1.8rem] h-[1.8rem] text-slate-400 group-hover:text-blue-500 transition-colors" />
                 </a>
               )}
 
@@ -1114,20 +1112,20 @@ export function LandingPage() {
                   href={supportContacts.email.href}
                   className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 hover:border-orange-400 transition-colors group"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-[#F97316] dark:text-orange-400 flex items-center justify-center">
-                      <Mail className="w-5 h-5" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-[4.2rem] h-[4.2rem] rounded-xl bg-orange-50 dark:bg-orange-950/60 text-[#F97316] dark:text-orange-400 flex items-center justify-center shrink-0">
+                      <Mail className="w-[2rem] h-[2rem]" />
                     </div>
                     <div>
-                      <p className="font-bold text-[1.45rem] text-slate-900 dark:text-white">
+                      <p className="font-bold text-[1.55rem] text-slate-900 dark:text-white">
                         {supportContacts.email.label}
                       </p>
-                      <p className="text-[1.25rem] text-slate-500 dark:text-slate-400">
+                      <p className="text-[1.3rem] text-slate-500 dark:text-slate-400">
                         {supportContacts.email.address}
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-orange-500 transition-colors" />
+                  <ArrowRight className="w-[1.8rem] h-[1.8rem] text-slate-400 group-hover:text-orange-500 transition-colors" />
                 </a>
               )}
             </div>
@@ -1138,26 +1136,26 @@ export function LandingPage() {
       {/* ===================================================================
           FINAL CTA STRIP & BRANDED FOOTER
          =================================================================== */}
-      <section className="bg-gradient-to-r from-[#041645] via-[#07266E] to-[#0B3D9E] text-white py-14 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-          <div className="space-y-1.5">
-            <h2 className="font-display font-extrabold text-[2.6rem] sm:text-[3rem] tracking-tight">
+      <section className="bg-gradient-to-r from-[#041645] via-[#07266E] to-[#0B3D9E] text-white py-16 px-4 sm:px-8">
+        <div className="max-w-[116rem] mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+          <div className="space-y-2">
+            <h2 className="font-display font-extrabold text-[2.8rem] sm:text-[3.4rem] tracking-tight">
               Ready to Start Earning Today?
             </h2>
-            <p className="text-[1.5rem] text-blue-100/90">
+            <p className="text-[1.6rem] text-blue-100/90">
               Join AH Task Pay for free and complete your first paid micro-task in minutes.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-4 shrink-0">
             <Link
               to="/register"
-              className="px-7 py-3.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.45rem] shadow-lg transition-all whitespace-nowrap"
+              className="px-8 py-4 rounded-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[1.55rem] shadow-lg transition-all whitespace-nowrap"
             >
               Get Started Free
             </Link>
             <Link
               to="/login"
-              className="px-6 py-3.5 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white font-semibold text-[1.45rem] transition-all whitespace-nowrap"
+              className="px-7 py-4 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white font-semibold text-[1.55rem] transition-all whitespace-nowrap"
             >
               User Login
             </Link>
@@ -1165,21 +1163,21 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-10 px-4 sm:px-6 transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
+      <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-12 px-4 sm:px-8 transition-colors">
+        <div className="max-w-[126rem] mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
           <BrandLogo size="md" />
-          <div className="text-center space-y-1.5">
-            <p className="text-slate-500 dark:text-slate-400 text-[1.35rem] font-medium">
+          <div className="text-center space-y-2">
+            <p className="text-slate-500 dark:text-slate-400 text-[1.45rem] font-medium">
               © 2026 AH Task Pay. All rights reserved.
             </p>
             {supportContacts.email.enabled && (
-              <p className="text-slate-500 dark:text-slate-400 text-[1.3rem]">
+              <p className="text-slate-500 dark:text-slate-400 text-[1.35rem]">
                 <a href={supportContacts.email.href} className="hover:text-[#0B3D9E] dark:hover:text-orange-400 transition-colors">
                   {supportContacts.email.label} : {supportContacts.email.address}
                 </a>
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[1.3rem] font-semibold text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[1.35rem] font-semibold text-slate-600 dark:text-slate-400">
               <Link
                 to="/terms-privacy#terms"
                 className="hover:text-[#0B3D9E] dark:hover:text-orange-400 underline underline-offset-4 transition-colors"
@@ -1195,7 +1193,7 @@ export function LandingPage() {
               </Link>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-6 text-[1.35rem] font-semibold text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-center gap-7 text-[1.45rem] font-semibold text-slate-600 dark:text-slate-400">
             <button
               type="button"
               onClick={() => scrollToSection('popular-tasks')}

@@ -27,10 +27,17 @@ import { formatCurrency, cn } from '../lib/utils';
 import { Submission } from '../types';
 
 import { BrandLogo } from '../components/BrandLogo';
+import { BlockedActionModal } from '../components/BlockedActionModal';
 
 export function Dashboard() {
-  const { profile, user, systemConfig, refreshProfile, loading } = useAuth();
+  const { profile, user, systemConfig, refreshProfile, loading, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const isTxBlockedByRating = !isAdmin && (profile?.reviewedCount ?? 0) > 0 && (profile?.rating ?? 100) < 30;
+  const [actionPopup, setActionPopup] = useState<{
+    title: string;
+    message?: string;
+    variant?: 'blocked' | 'warning';
+  } | null>(null);
 
   const [dashboardStats, setDashboardStats] = useState({ jobsCompleted: 0, totalRevenue: 0, auditPending: 0, activeQueues: 0 });
 
@@ -238,6 +245,27 @@ export function Dashboard() {
       return;
     }
 
+    const availableSourceBalance =
+      convertType === 'EarningToDeposit'
+        ? Number(profile.earningBalance) || 0
+        : Number(profile.depositBalance) || 0;
+    if (amt > availableSourceBalance) {
+      setActionPopup({
+        title: 'Insufficient Balance',
+        message: `আপনার পর্যাপ্ত ${convertType === 'EarningToDeposit' ? 'Earning' : 'Deposit'} ব্যালেন্স নেই। প্রয়োজন ${formatCurrency(amt)}, আছে ${formatCurrency(availableSourceBalance)}।`,
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (isTxBlockedByRating) {
+      setActionPopup({
+        title: 'ব্যালেন্স কনভার্ট ব্লক করা হয়েছে',
+        variant: 'blocked',
+      });
+      return;
+    }
+
     setConverting(true);
     setConvertError(null);
 
@@ -299,7 +327,21 @@ export function Dashboard() {
       setShowConvert(false);
       setConvertAmount('');
     } catch (err: any) {
-      setConvertError(err.message || err.toString());
+      const errMsg = String(err?.message || err || '');
+      if (errMsg.includes('ব্লক করা হয়েছে')) {
+        setActionPopup({
+          title: 'ব্যালেন্স কনভার্ট ব্লক করা হয়েছে',
+          variant: 'blocked',
+        });
+      } else if (errMsg.toLowerCase().includes('insufficient')) {
+        setActionPopup({
+          title: 'Insufficient Balance',
+          message: errMsg,
+          variant: 'warning',
+        });
+      } else {
+        setConvertError(errMsg);
+      }
     }
     setConverting(false);
   };
@@ -396,7 +438,7 @@ export function Dashboard() {
         </motion.div>
       )}
 
-      {profile?.warning && (
+      {profile?.warning && !String(profile.warning).startsWith('Transactions Restricted (<30% Rating):') && (
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -589,14 +631,17 @@ export function Dashboard() {
             </div>
             
             <button 
+              type="button"
               onClick={() => setShowConvert(true)}
-              className="flex w-full items-center justify-between p-4 bg-gradient-to-r from-[#041645] via-[#07266E] to-[#0B3D9E] hover:from-[#07266E] hover:to-[#134EC2] text-white rounded-2xl transition-all group shadow-md shadow-blue-950/20 cursor-pointer"
+              className="flex w-full items-center justify-between p-4 text-white rounded-2xl transition-all group shadow-md shadow-blue-950/20 cursor-pointer bg-gradient-to-r from-[#041645] via-[#07266E] to-[#0B3D9E] hover:from-[#07266E] hover:to-[#134EC2]"
             >
                <div className="flex items-center gap-3">
                  <ArrowRightLeft className="w-5 h-5 text-[#FB923C] transition-colors" />
                  <span className="font-bold">Convert Balance</span>
                </div>
-               <span className="bg-white/15 px-3 py-1 rounded-lg text-xs font-bold uppercase text-blue-100 group-hover:bg-white/25 transition-colors">Rates Applied</span>
+               <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase transition-colors bg-white/15 text-blue-100 group-hover:bg-white/25">
+                 Rates Applied
+               </span>
             </button>
           </div>
         </div>
@@ -823,7 +868,7 @@ export function Dashboard() {
 
                  <button 
                    disabled={converting}
-                   className="w-full py-4 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-orange-500/20 disabled:opacity-50 mt-4 transition-colors"
+                   className="w-full py-4 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed mt-4 transition-colors cursor-pointer"
                  >
                    {converting ? 'Processing...' : 'Confirm Conversion'}
                  </button>
@@ -831,6 +876,14 @@ export function Dashboard() {
            </div>
         </div>
       )}
+
+      <BlockedActionModal
+        isOpen={Boolean(actionPopup)}
+        title={actionPopup?.title || ''}
+        message={actionPopup?.message}
+        variant={actionPopup?.variant || 'blocked'}
+        onClose={() => setActionPopup(null)}
+      />
 
     </div>
   );

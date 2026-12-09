@@ -29,8 +29,6 @@ import {
   Image,
   Upload,
   Gift,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   Bot,
   Globe,
@@ -55,6 +53,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { compressImage } from '../lib/imageCompress';
 import { BrandLogo } from '../components/BrandLogo';
 import { AdminTelegramControl } from '../components/AdminTelegramControl';
+import { Pagination } from '../components/Pagination';
 import {
   DEFAULT_SUPPORT_CONTACTS,
   resolveWhatsappUrl,
@@ -158,6 +157,9 @@ export function AdminPanel() {
   const [adminRatingAlerts, setAdminRatingAlerts] = useState<any[]>([]);
   const [lowRatingAlertsCount, setLowRatingAlertsCount] = useState(0);
   const [dismissingAlertId, setDismissingAlertId] = useState<string | null>(null);
+  const [globalWithdrawBlocked, setGlobalWithdrawBlocked] = useState(false);
+  const [withdrawActionLoading, setWithdrawActionLoading] = useState<string | null>(null);
+  const [confirmGlobalWithdrawAction, setConfirmGlobalWithdrawAction] = useState<'block' | 'unblock' | null>(null);
 
   const [duplicateIPCounts, setDuplicateIPCounts] = useState<{ [key: string]: number }>({});
   const [activeIPCounts, setActiveIPCounts] = useState<{ [key: string]: number }>({});
@@ -637,6 +639,7 @@ export function AdminPanel() {
       if (Array.isArray(json.adminRatingAlerts)) {
         setAdminRatingAlerts(json.adminRatingAlerts);
       }
+      setGlobalWithdrawBlocked(Boolean(json.globalWithdrawBlocked));
 
       if (json.duplicateIPCounts) {
         setDuplicateIPCounts(json.duplicateIPCounts);
@@ -1302,6 +1305,69 @@ export function AdminPanel() {
     }
   };
 
+  const handleWithdrawBlockAction = async (
+    mode: 'user' | 'all',
+    action: 'block' | 'unblock',
+    targetUser?: UserProfile,
+  ) => {
+    const lockKey = mode === 'all' ? 'all' : targetUser?.uid || targetUser?.id || '';
+    if (!lockKey || withdrawActionLoading) return;
+    try {
+      setWithdrawActionLoading(lockKey);
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) throw new Error('No admin auth token');
+
+      const res = await fetch('/api/admin/withdraw-block', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          mode,
+          action,
+          userId: targetUser?.uid || targetUser?.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to update withdraw status');
+
+      if (mode === 'all') {
+        setGlobalWithdrawBlocked(Boolean(json.globalWithdrawBlocked));
+        toast.success(
+          action === 'block'
+            ? 'সকল একাউন্টের উইথড্র ব্লক করা হয়েছে।'
+            : 'সকল একাউন্টের উইথড্র আনব্লক করা হয়েছে।',
+        );
+      } else if (targetUser) {
+        const uid = targetUser.uid || targetUser.id;
+        setUsers((prev) =>
+          prev.map((u) =>
+            (u.uid || u.id) === uid
+              ? {
+                  ...u,
+                  withdrawBlocked: action === 'block',
+                  withdrawManualOverride: action === 'block' ? 'blocked' : 'unblocked',
+                }
+              : u,
+          ),
+        );
+        toast.success(
+          action === 'block'
+            ? `${targetUser.displayName || 'User'} এর উইথড্র ব্লক করা হয়েছে।`
+            : `${targetUser.displayName || 'User'} এর উইথড্র আনব্লক করা হয়েছে।`,
+        );
+      }
+      fetchAdminData(false, true, activeTab, currentPage);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update withdraw block status');
+    } finally {
+      setWithdrawActionLoading(null);
+      setConfirmGlobalWithdrawAction(null);
+    }
+  };
+
   const handleOpenEditModal = (u: UserProfile) => {
     setEditingUser(u);
     setEditEmail(u.email || '');
@@ -1841,14 +1907,14 @@ export function AdminPanel() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-display text-sm sm:text-base font-black uppercase tracking-tight">
-                    Low Rating Auto-Block Alerts
+                    Low Rating Transaction Block Alerts
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black tabular-nums">
                     {adminRatingAlerts.length} New
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-blue-100/80 font-medium">
-                  Accounts with rating below 30% have been automatically blocked and notified via Telegram.
+                  Accounts with rating below 30% have Withdraw, Convert Balance, Post Job &amp; Post Ad blocked (Deposit &amp; Job Submit remain active).
                 </p>
               </div>
             </div>
@@ -1857,13 +1923,14 @@ export function AdminPanel() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('deletions');
-                  setRestrictedFilter('blocked');
+                  setActiveTab('users');
+                  setShowLowRating(true);
+                  setUserSortOrder('rating_low');
                   setCurrentPage(1);
                 }}
                 className="px-3.5 py-2 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition-colors cursor-pointer"
               >
-                View Restricted
+                View Low Rating
               </button>
               <button
                 type="button"
@@ -2024,6 +2091,20 @@ export function AdminPanel() {
               </button>
               <button
                 type="button"
+                onClick={() => setConfirmGlobalWithdrawAction(globalWithdrawBlocked ? 'unblock' : 'block')}
+                disabled={withdrawActionLoading === 'all'}
+                className={cn(
+                  "flex-1 sm:flex-none px-5 py-4 rounded-2xl font-bold text-sm transition-colors border shadow-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50",
+                  globalWithdrawBlocked
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+                    : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/50"
+                )}
+              >
+                {globalWithdrawBlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                <span>{globalWithdrawBlocked ? 'Unblock All Withdraw' : 'Block All Withdraw'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setCurrentPage(1);
                   setShowDuplicateIPs(!showDuplicateIPs);
@@ -2039,6 +2120,33 @@ export function AdminPanel() {
                 {showDuplicateIPs ? 'Hide Duplicate IPs' : 'Show Duplicate IPs'}
               </button>
             </div>
+          </div>
+        )}
+
+        {(activeTab === 'users' || activeTab === 'transactions') && globalWithdrawBlocked && (
+          <div className="mb-6 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="font-black text-rose-700 dark:text-rose-300 text-sm uppercase tracking-tight">
+                  All Accounts Withdraw Blocked (Manual)
+                </p>
+                <p className="text-xs font-semibold text-rose-600/90 dark:text-rose-300/80">
+                  সব ইউজারের উইথড্র বর্তমানে এডমিনের মাধ্যমে ব্লক করা আছে। ব্যালেন্স থাকলে ইউজার উইথড্র দিতে গেলে ব্লক পপআপ পাবে।
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmGlobalWithdrawAction('unblock')}
+              disabled={withdrawActionLoading === 'all'}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <Unlock className="w-4 h-4" />
+              <span>Unblock All Withdraw</span>
+            </button>
           </div>
         )}
 
@@ -2095,14 +2203,30 @@ export function AdminPanel() {
                   <option value="payment">Payment</option>
                 </select>
               </div>
-              {txSearchTerm && (
+              <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => setTxSearchTerm('')}
-                  className="px-4 py-2 text-xs font-black uppercase text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shrink-0 cursor-pointer"
+                  type="button"
+                  onClick={() => setConfirmGlobalWithdrawAction(globalWithdrawBlocked ? 'unblock' : 'block')}
+                  disabled={withdrawActionLoading === 'all'}
+                  className={cn(
+                    "px-4 py-3 rounded-xl text-xs font-black uppercase tracking-wider border transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50",
+                    globalWithdrawBlocked
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"
+                      : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 hover:bg-rose-100"
+                  )}
                 >
-                  Clear
+                  {globalWithdrawBlocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                  <span>{globalWithdrawBlocked ? 'Unblock All Withdraw' : 'Block All Withdraw'}</span>
                 </button>
-              )}
+                {txSearchTerm && (
+                  <button
+                    onClick={() => setTxSearchTerm('')}
+                    className="px-4 py-2 text-xs font-black uppercase text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shrink-0 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
             <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -2281,9 +2405,30 @@ export function AdminPanel() {
                                      {reviewedCnt > 0 && (
                                        <span className="opacity-75 font-bold">({approvedCnt}✓/{rejectedCnt}✗)</span>
                                      )}
+                                     {rating < 30 && reviewedCnt > 0 && (
+                                       <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[8px] font-black uppercase tracking-wider">
+                                         Tx Locked
+                                       </span>
+                                     )}
                                    </div>
                                  );
                                })()}
+                                {u.withdrawBlocked && (
+                                  <span className="px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                                    <Lock className="w-3 h-3" />
+                                    {u.withdrawManualOverride === 'blocked'
+                                      ? 'Withdraw Blocked (Manual)'
+                                      : globalWithdrawBlocked
+                                        ? 'Withdraw Blocked (All)'
+                                        : 'Withdraw Blocked (<30%)'}
+                                  </span>
+                                )}
+                                {!u.withdrawBlocked && u.withdrawManualOverride === 'unblocked' && (u.rating ?? 100) < 30 && (
+                                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                                    <Unlock className="w-3 h-3" />
+                                    Withdraw Unblocked (Manual)
+                                  </span>
+                                )}
                             </div>
                             <p className="text-xs text-slate-400 dark:text-slate-500 font-bold" title={u.uid}>
                               UID: {u.uid && u.uid.length > 12 ? `${u.uid.slice(0, 12)}...` : u.uid}
@@ -2445,6 +2590,30 @@ export function AdminPanel() {
                                  <MessageSquare className="w-4 h-4" />
                               </button>
                            </div>
+                           <button
+                             type="button"
+                             onClick={() =>
+                               handleWithdrawBlockAction(
+                                 'user',
+                                 u.withdrawBlocked ? 'unblock' : 'block',
+                                 u,
+                               )
+                             }
+                             disabled={withdrawActionLoading === (u.uid || u.id)}
+                             className={cn(
+                               "flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50",
+                               u.withdrawBlocked
+                                 ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800/60"
+                                 : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60"
+                             )}
+                           >
+                             {u.withdrawBlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                             {withdrawActionLoading === (u.uid || u.id)
+                               ? 'Updating...'
+                               : u.withdrawBlocked
+                                 ? 'Unblock Withdraw'
+                                 : 'Block Withdraw'}
+                           </button>
                            <button 
                             onClick={() => handleToggleBlock(u)}
                             className={cn(
@@ -4296,44 +4465,18 @@ export function AdminPanel() {
         )}
 
         {['transactions', 'users', 'jobs', 'submissions', 'tickets', 'ads', 'deletions'].includes(activeTab) && totalItems > 0 && (
-          <div className="p-6 border-t border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-900/30 transition-colors">
-            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-              Showing <span className="font-black text-slate-900 dark:text-white">{Math.min((currentPage - 1) * 20 + 1, totalItems)}</span> to{' '}
-              <span className="font-black text-slate-900 dark:text-white">{Math.min(currentPage * 20, totalItems)}</span> of{' '}
-              <span className="font-black text-slate-900 dark:text-white">{totalItems}</span> results
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentPage > 1) {
-                    fetchAdminData(false, false, activeTab, currentPage - 1);
-                  }
-                }}
-                disabled={currentPage === 1 || tabLoading}
-                className="px-4 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Previous
-              </button>
-              <div className="text-xs font-black text-slate-400 dark:text-slate-500 px-2 tabular-nums">
-                Page {currentPage} of {Math.max(1, Math.ceil(totalItems / 20))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentPage < Math.ceil(totalItems / 20)) {
-                    fetchAdminData(false, false, activeTab, currentPage + 1);
-                  }
-                }}
-                disabled={currentPage >= Math.ceil(totalItems / 20) || tabLoading}
-                className="px-4 py-2.5 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                Next
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={totalItems}
+            pageSize={20}
+            onPageChange={(page) => {
+              if (!tabLoading) {
+                fetchAdminData(false, false, activeTab, page);
+              }
+            }}
+            variant="embedded"
+            disabled={tabLoading}
+          />
         )}
       </div>
 
@@ -4594,6 +4737,23 @@ export function AdminPanel() {
         onConfirm={executeDeleteJob}
         onCancel={() => setDeleteJobConfirm(null)}
         confirmText="Delete Job"
+      />
+
+      <ConfirmModal
+        isOpen={!!confirmGlobalWithdrawAction}
+        title={confirmGlobalWithdrawAction === 'block' ? 'Block All Withdrawals' : 'Unblock All Withdrawals'}
+        message={
+          confirmGlobalWithdrawAction === 'block'
+            ? 'আপনি কি নিশ্চিতভাবে সকল ইউজার একাউন্টের উইথড্র ম্যানুয়ালী ব্লক করতে চান?'
+            : 'আপনি কি নিশ্চিতভাবে সকল ইউজার একাউন্টের ম্যানুয়াল উইথড্র ব্লক আনব্লক করতে চান?'
+        }
+        onConfirm={() => {
+          if (confirmGlobalWithdrawAction) {
+            void handleWithdrawBlockAction('all', confirmGlobalWithdrawAction);
+          }
+        }}
+        onCancel={() => setConfirmGlobalWithdrawAction(null)}
+        confirmText={confirmGlobalWithdrawAction === 'block' ? 'Block All Withdraw' : 'Unblock All Withdraw'}
       />
 
       {/* Reject Modal */}

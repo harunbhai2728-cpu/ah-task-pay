@@ -11,6 +11,7 @@ interface PaginationProps {
   variant?: 'card' | 'embedded';
   scrollToTop?: boolean;
   scrollTargetRef?: React.RefObject<HTMLElement | null>;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export function Pagination({
   variant = 'card',
   scrollToTop = true,
   scrollTargetRef,
+  disabled = false,
   className,
 }: PaginationProps) {
   if (totalItems <= 0) return null;
@@ -33,7 +35,7 @@ export function Pagination({
   const endItem = Math.min(safePage * pageSize, totalItems);
 
   const handleSelectPage = (page: number) => {
-    if (page < 1 || page > totalPages || page === safePage) return;
+    if (disabled || page < 1 || page > totalPages || page === safePage) return;
     onPageChange(page);
 
     if (scrollTargetRef?.current) {
@@ -43,112 +45,81 @@ export function Pagination({
     }
   };
 
-  // Build page numbers with ellipsis for large counts
-  const getPageNumbers = (): (number | 'ellipsis-left' | 'ellipsis-right')[] => {
-    if (totalPages <= 7) {
-      return Array.from({ length: totalPages }, (_, i) => i + 1);
-    }
-
-    const pages: (number | 'ellipsis-left' | 'ellipsis-right')[] = [1];
-    const leftBound = Math.max(2, safePage - 1);
-    const rightBound = Math.min(totalPages - 1, safePage + 1);
-
-    if (leftBound > 2) {
-      pages.push('ellipsis-left');
-    }
-
-    for (let p = leftBound; p <= rightBound; p++) {
-      pages.push(p);
-    }
-
-    if (rightBound < totalPages - 1) {
-      pages.push('ellipsis-right');
-    }
-
-    pages.push(totalPages);
-    return pages;
-  };
-
-  const pageNumbers = getPageNumbers();
+  const allPageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1);
 
   return (
-    <div
+    <nav
+      aria-label="Pagination"
       className={cn(
-        'flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors',
+        'flex flex-col gap-[1.1rem] transition-colors',
         variant === 'card'
-          ? 'bg-white dark:bg-[#0A1638] border border-[#D7E3F7] dark:border-[#1C3882]/55 rounded-[2rem] p-4 sm:p-5 shadow-sm shadow-blue-950/[0.04]'
-          : 'px-6 py-4 border-t border-[#D7E3F7] dark:border-[#1C3882]/55 bg-[#F2F6FE] dark:bg-[#06102B]/80',
+          ? 'bg-white dark:bg-[#0A1638] border border-[#CFE0FB] dark:border-[#1E3B8A]/70 rounded-[1.8rem] p-[1.3rem] sm:p-[1.6rem] shadow-md shadow-blue-950/[0.05] dark:shadow-black/20'
+          : 'px-[1.4rem] sm:px-[2rem] py-[1.4rem] border-t border-[#CFE0FB] dark:border-[#1E3B8A]/65 bg-[#F2F6FE] dark:bg-[#06102B]/90',
         className
       )}
     >
-      <div className="text-xs font-bold text-slate-500 dark:text-blue-200/70 tabular-nums text-center sm:text-left">
-        Showing <span className="font-black text-[#071845] dark:text-white">{startItem}</span> to{' '}
-        <span className="font-black text-[#071845] dark:text-white">{endItem}</span> of{' '}
-        <span className="font-black text-[#071845] dark:text-white">{totalItems}</span> {itemLabel}
+      {/* Top Status Readout */}
+      <div className="flex flex-wrap items-center justify-between gap-[0.8rem]">
+        <div className="text-[1.2rem] sm:text-[1.25rem] font-bold text-slate-600 dark:text-blue-200/80 tabular-nums">
+          Showing <span className="font-black text-[#071845] dark:text-white">{startItem}</span>–
+          <span className="font-black text-[#071845] dark:text-white">{endItem}</span> of{' '}
+          <span className="font-black text-[#071845] dark:text-white">{totalItems}</span> {itemLabel}
+        </div>
+
+        <div className="text-[1.15rem] sm:text-[1.2rem] font-extrabold uppercase tracking-wider text-[#07266E] dark:text-[#FB923C] bg-[#EFF4FC] dark:bg-[#0E2052] px-[1rem] py-[0.35rem] rounded-xl border border-[#C7DAFA] dark:border-[#244599]/80 tabular-nums">
+          Page {safePage} / {totalPages}
+        </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center">
+      {/* Main Page Controls */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-[1rem]">
         <button
           type="button"
           onClick={() => handleSelectPage(safePage - 1)}
-          disabled={safePage === 1}
+          disabled={disabled || safePage === 1}
           aria-label="Previous page"
-          className="px-3.5 py-2 bg-[#F4F7FE] dark:bg-[#050F2B] border border-[#CEDDF6] dark:border-[#1E3B8A]/65 text-[#07266E] dark:text-blue-100 font-bold text-xs rounded-xl shadow-sm hover:bg-blue-50 dark:hover:bg-[#0D2159] hover:border-[#0B3D9E] dark:hover:border-[#FB923C] disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center gap-1 cursor-pointer"
+          className="order-2 sm:order-1 flex-1 sm:flex-none justify-center h-[3.5rem] sm:h-[3.8rem] px-[1.2rem] sm:px-[1.5rem] bg-[#07266E] hover:bg-[#0B3D9E] dark:bg-[#10296B] dark:hover:bg-[#193A91] text-white border border-[#0B3D9E] dark:border-[#2B53B8] font-extrabold text-[1.2rem] sm:text-[1.25rem] uppercase tracking-wider rounded-xl shadow-sm shadow-blue-950/15 disabled:bg-slate-200 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none dark:disabled:bg-slate-800/70 dark:disabled:text-slate-500 dark:disabled:border-slate-700/60 disabled:pointer-events-none transition-all duration-150 flex items-center gap-[0.5rem] cursor-pointer whitespace-nowrap shrink-0"
         >
-          <ChevronLeft className="w-4 h-4" />
-          <span className="hidden xs:inline sm:inline">Previous</span>
+          <ChevronLeft className="w-[1.5rem] h-[1.5rem] shrink-0" />
+          <span>Prev</span>
         </button>
 
-        {/* Desktop / Tablet numbered buttons */}
-        <div className="hidden sm:flex items-center gap-1.5">
-          {pageNumbers.map((item) => {
-            if (item === 'ellipsis-left' || item === 'ellipsis-right') {
-              return (
-                <span
-                  key={item}
-                  className="px-2 py-1 text-xs font-black text-slate-400 dark:text-blue-300/50 select-none"
-                >
-                  ...
-                </span>
-              );
-            }
-
-            const isActive = item === safePage;
+        {/* All Page Numbers — Visible on Both Mobile and Desktop */}
+        <div className="order-1 sm:order-2 basis-full sm:basis-auto sm:flex-1 flex flex-wrap items-center justify-center gap-[0.6rem] sm:gap-[0.75rem]">
+          {allPageNumbers.map((pageNum) => {
+            const isActive = pageNum === safePage;
             return (
               <button
-                key={item}
+                key={pageNum}
                 type="button"
-                onClick={() => handleSelectPage(item)}
+                disabled={disabled}
+                onClick={() => handleSelectPage(pageNum)}
+                aria-label={`Page ${pageNum}`}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'min-w-[36px] h-9 px-2.5 rounded-xl font-black text-xs transition-all tabular-nums cursor-pointer flex items-center justify-center',
+                  'min-w-[3.5rem] h-[3.5rem] sm:min-w-[3.8rem] sm:h-[3.8rem] px-[0.8rem] rounded-xl font-black text-[1.4rem] sm:text-[1.45rem] tabular-nums transition-all duration-150 flex items-center justify-center cursor-pointer select-none',
                   isActive
-                    ? 'bg-gradient-to-r from-[#041645] via-[#07266E] to-[#0B3D9E] dark:from-[#F97316] dark:to-[#EA580C] text-white shadow-md shadow-blue-900/25 dark:shadow-orange-500/20'
-                    : 'bg-[#F4F7FE] dark:bg-[#050F2B] text-[#07266E] dark:text-blue-100 border border-[#CEDDF6] dark:border-[#1E3B8A]/65 hover:bg-blue-50 dark:hover:bg-[#0D2159] hover:border-[#0B3D9E] dark:hover:border-[#FB923C]'
+                    ? 'bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white border-2 border-[#FDBA74] shadow-md shadow-orange-500/30 ring-2 ring-orange-500/20 scale-[1.04] z-10'
+                    : 'bg-[#EFF4FC] dark:bg-[#0D1E4D] text-[#07266E] dark:text-blue-100 border border-[#BDD3FA] dark:border-[#25469B] shadow-xs hover:bg-[#07266E] hover:text-white hover:border-[#07266E] dark:hover:bg-[#F97316]/25 dark:hover:border-[#FB923C] dark:hover:text-white hover:-translate-y-0.5'
                 )}
               >
-                {item}
+                {pageNum}
               </button>
             );
           })}
         </div>
 
-        {/* Mobile compact indicator */}
-        <div className="sm:hidden text-xs font-black text-[#07266E] dark:text-blue-100 px-2.5 py-2 bg-[#F4F7FE] dark:bg-[#050F2B] rounded-xl border border-[#CEDDF6] dark:border-[#1E3B8A]/65 tabular-nums">
-          Page {safePage} / {totalPages}
-        </div>
-
         <button
           type="button"
           onClick={() => handleSelectPage(safePage + 1)}
-          disabled={safePage >= totalPages}
+          disabled={disabled || safePage >= totalPages}
           aria-label="Next page"
-          className="px-3.5 py-2 bg-[#F4F7FE] dark:bg-[#050F2B] border border-[#CEDDF6] dark:border-[#1E3B8A]/65 text-[#07266E] dark:text-blue-100 font-bold text-xs rounded-xl shadow-sm hover:bg-blue-50 dark:hover:bg-[#0D2159] hover:border-[#0B3D9E] dark:hover:border-[#FB923C] disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center gap-1 cursor-pointer"
+          className="order-3 sm:order-3 flex-1 sm:flex-none justify-center h-[3.5rem] sm:h-[3.8rem] px-[1.2rem] sm:px-[1.5rem] bg-[#07266E] hover:bg-[#0B3D9E] dark:bg-[#10296B] dark:hover:bg-[#193A91] text-white border border-[#0B3D9E] dark:border-[#2B53B8] font-extrabold text-[1.2rem] sm:text-[1.25rem] uppercase tracking-wider rounded-xl shadow-sm shadow-blue-950/15 disabled:bg-slate-200 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none dark:disabled:bg-slate-800/70 dark:disabled:text-slate-500 dark:disabled:border-slate-700/60 disabled:pointer-events-none transition-all duration-150 flex items-center gap-[0.5rem] cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span className="hidden xs:inline sm:inline">Next</span>
-          <ChevronRight className="w-4 h-4" />
+          <span>Next</span>
+          <ChevronRight className="w-[1.5rem] h-[1.5rem] shrink-0" />
         </button>
       </div>
-    </div>
+    </nav>
   );
 }

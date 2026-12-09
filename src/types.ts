@@ -36,6 +36,8 @@ export interface UserProfile {
   approvedCount?: number;
   rejectedCount?: number;
   reviewedCount?: number;
+  withdrawBlocked?: boolean;
+  withdrawManualOverride?: 'blocked' | 'unblocked' | null;
   createdAt: any;
 }
 

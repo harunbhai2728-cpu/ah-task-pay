@@ -19,11 +19,22 @@ import { formatCurrency, cn } from '../lib/utils';
 import { format } from 'date-fns';
 import { BkashLogo, NagadLogo, RechargeLogo, PaymentMethodLogo } from '../components/PaymentMethodLogos';
 import { Pagination } from '../components/Pagination';
+import { BlockedActionModal } from '../components/BlockedActionModal';
 
 const PAGE_SIZE = 20;
 
 export function Withdraw() {
-  const { profile, user, systemConfig, refreshProfile } = useAuth();
+  const { profile, user, systemConfig, refreshProfile, isAdmin } = useAuth();
+  const isWithdrawBlocked =
+    !isAdmin &&
+    (profile?.withdrawBlocked !== undefined
+      ? Boolean(profile.withdrawBlocked)
+      : (profile?.reviewedCount ?? 0) > 0 && (profile?.rating ?? 100) < 30);
+  const [actionPopup, setActionPopup] = useState<{
+    title: string;
+    message?: string;
+    variant?: 'blocked' | 'warning';
+  } | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -94,16 +105,44 @@ export function Withdraw() {
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
-    const amt = Number(formData.amount);
-    const fee = amt * (withdrawalFeePercent / 100);
-    const totalDeduction = amt + fee;
 
-    if (amt < minWithdraw) {
-      alert(`Minimum withdrawal is ${minWithdraw} BDT`);
+    const amt = Number(formData.amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setActionPopup({
+        title: 'Invalid Amount',
+        message: 'সঠিক উইথড্র এমাউন্ট লিখুন।',
+        variant: 'warning',
+      });
       return;
     }
-    if (totalDeduction > (Number(profile?.earningBalance) || 0)) {
-      alert("পর্যাপ্ত ব্যালেন্স নাই (Insufficient Earning Balance for amount + fee)");
+
+    const fee = amt * (withdrawalFeePercent / 100);
+    const totalDeduction = amt + fee;
+    const availableBalance = Number(profile?.earningBalance) || 0;
+
+    if (totalDeduction > availableBalance) {
+      setActionPopup({
+        title: 'Insufficient Balance',
+        message: `আপনার পর্যাপ্ত আর্নিং ব্যালেন্স নেই। উইথড্র ও ফি সহ ${formatCurrency(totalDeduction)} প্রয়োজন, আপনার ব্যালেন্স ${formatCurrency(availableBalance)}।`,
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (amt < minWithdraw) {
+      setActionPopup({
+        title: 'Minimum Withdrawal',
+        message: `সর্বনিম্ন উইথড্র ${formatCurrency(minWithdraw)}।`,
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (isWithdrawBlocked) {
+      setActionPopup({
+        title: 'উইথড্র ব্লক করা হয়েছে',
+        variant: 'blocked',
+      });
       return;
     }
 
@@ -116,8 +155,10 @@ export function Withdraw() {
       }).then(r => r.json());
         
       if (userErr || !userDoc) throw new Error("User profile not found");
-      const currentEarningBalance = userDoc.earningBalance || 0;
-      if (currentEarningBalance < totalDeduction) throw new Error("Insufficient funds for this operation.");
+      const currentEarningBalance = Number(userDoc.earningBalance || 0);
+      if (currentEarningBalance < totalDeduction) {
+        throw new Error(`Insufficient Balance. আপনার ব্যালেন্স ${formatCurrency(currentEarningBalance)}, প্রয়োজন ${formatCurrency(totalDeduction)}।`);
+      }
 
       // Create withdrawal transaction record
       const { error: txErr } = await fetch('/api/proxy', {
@@ -156,7 +197,25 @@ export function Withdraw() {
       fetchTransactions();
     } catch (err: any) {
       console.error(err);
-      alert(err.message || err.toString());
+      const errMsg = String(err?.message || err || '');
+      if (errMsg.includes('ব্লক করা হয়েছে')) {
+        setActionPopup({
+          title: 'উইথড্র ব্লক করা হয়েছে',
+          variant: 'blocked',
+        });
+      } else if (errMsg.toLowerCase().includes('insufficient') || errMsg.includes('পর্যাপ্ত')) {
+        setActionPopup({
+          title: 'Insufficient Balance',
+          message: errMsg,
+          variant: 'warning',
+        });
+      } else {
+        setActionPopup({
+          title: 'Withdrawal Failed',
+          message: errMsg || 'Please try again.',
+          variant: 'warning',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -378,7 +437,7 @@ export function Withdraw() {
               ) : (
                 <button 
                   disabled={submitting}
-                  className="w-full py-5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-[2rem] font-black text-lg transition-all shadow-xl shadow-orange-500/20 disabled:opacity-50 flex items-center justify-center gap-3 cursor-pointer"
+                  className="w-full py-5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-[2rem] font-black text-lg transition-all shadow-xl shadow-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 cursor-pointer"
                 >
                   {submitting ? (
                     <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -447,6 +506,14 @@ export function Withdraw() {
            )}
         </div>
       </div>
+
+      <BlockedActionModal
+        isOpen={Boolean(actionPopup)}
+        title={actionPopup?.title || ''}
+        message={actionPopup?.message}
+        variant={actionPopup?.variant || 'blocked'}
+        onClose={() => setActionPopup(null)}
+      />
     </div>
   );
 }

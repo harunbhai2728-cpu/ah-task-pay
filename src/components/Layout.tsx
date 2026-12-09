@@ -37,43 +37,22 @@ import { getResolvedSupportContacts } from '../lib/supportLinks';
 export function Layout() {
   const { profile, systemConfig, isAdmin, isSuperAdmin, refreshProfile } = useAuth();
   const userRating = typeof profile?.rating === 'number' ? profile.rating : 100;
-  const approvedJobsCount = profile?.approvedCount ?? 0;
-  const rejectedJobsCount = profile?.rejectedCount ?? 0;
-  const reviewedJobsCount = approvedJobsCount + rejectedJobsCount;
   const ratingMeta = React.useMemo(() => {
-    if (userRating >= 80) {
-      return {
-        label: 'Excellent',
-        pillClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35',
-        barClass: 'from-emerald-400 via-teal-400 to-emerald-300',
-        textClass: 'text-emerald-300',
-        iconBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-      };
-    }
     if (userRating >= 50) {
       return {
-        label: 'Good',
-        pillClass: 'bg-amber-500/20 text-amber-300 border-amber-400/35',
-        barClass: 'from-amber-400 via-orange-400 to-amber-300',
-        textClass: 'text-amber-300',
-        iconBg: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+        dotClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
+        badgeClass: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300',
       };
     }
     if (userRating >= 30) {
       return {
-        label: 'At Risk',
-        pillClass: 'bg-orange-500/25 text-orange-200 border-orange-400/45',
-        barClass: 'from-orange-500 via-rose-400 to-amber-400',
-        textClass: 'text-orange-300',
-        iconBg: 'bg-orange-500/20 text-orange-300 border-orange-400/35',
+        dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]',
+        badgeClass: 'bg-amber-500/15 border-amber-400/40 text-amber-300',
       };
     }
     return {
-      label: 'Blocked (<30%)',
-      pillClass: 'bg-rose-500/25 text-rose-200 border-rose-400/50',
-      barClass: 'from-rose-500 to-red-500',
-      textClass: 'text-rose-300',
-      iconBg: 'bg-rose-500/25 text-rose-300 border-rose-400/40',
+      dotClass: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.75)]',
+      badgeClass: 'bg-rose-500/15 border-rose-400/40 text-rose-300',
     };
   }, [userRating]);
   const supportContacts = React.useMemo(
@@ -242,54 +221,21 @@ export function Layout() {
           </div>
         </div>
 
-        <div className="px-5 pt-5 mb-4 space-y-2.5">
-           <div className="bg-[#0A2568]/85 p-3.5 rounded-2xl border border-blue-400/20 flex items-center gap-3.5 shadow-inner">
+        <div className="px-5 pt-5 mb-4">
+           <div className="bg-[#0A2568]/85 p-3.5 rounded-2xl border border-blue-400/20 flex items-center gap-3 shadow-inner">
               <div className="bg-gradient-to-br from-[#F97316] to-[#EA580C] w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-md shadow-orange-950/30 font-black text-xs border border-white/20 shrink-0 tabular-nums">
                  #{profile?.serialNumber}
               </div>
               <div className="overflow-hidden flex-1 min-w-0">
                  <p className="text-xs font-black text-white uppercase truncate tracking-tight">{profile?.displayName}</p>
-                 <p className="text-[10px] text-[#FB923C] font-bold tracking-widest uppercase mt-0.5">Verified Hub</p>
+                 <div className="flex items-center gap-1.5 mt-1.5">
+                   <span className={cn("w-2 h-2 rounded-full shrink-0", ratingMeta.dotClass)} />
+                   <span className={cn("inline-flex items-center gap-1 px-[0.75rem] py-[0.35rem] rounded-full border text-[1.05rem] leading-none font-bold whitespace-nowrap tabular-nums", ratingMeta.badgeClass)}>
+                     <Star className="w-[1rem] h-[1rem] fill-current shrink-0" />
+                     <span>{userRating}% Success</span>
+                   </span>
+                 </div>
               </div>
-           </div>
-
-           {/* Sleek Account Rating Card */}
-           <div
-             title={`Account Rating: ${userRating}% (Approved: ${approvedJobsCount}, Rejected: ${rejectedJobsCount})`}
-             className="bg-[#071B54]/90 px-3.5 py-2.5 rounded-2xl border border-blue-400/20 shadow-inner space-y-2"
-           >
-             <div className="flex items-center justify-between gap-2">
-               <div className="flex items-center gap-2 min-w-0">
-                 <span className={cn("w-6 h-6 rounded-lg flex items-center justify-center border shrink-0", ratingMeta.iconBg)}>
-                   <Star className="w-3.5 h-3.5 fill-current" />
-                 </span>
-                 <span className="text-[10px] font-black uppercase tracking-wider text-blue-100/90 truncate">
-                   Account Rating
-                 </span>
-               </div>
-               <div className="flex items-center gap-1.5 shrink-0">
-                 <span className={cn("px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border", ratingMeta.pillClass)}>
-                   {ratingMeta.label}
-                 </span>
-                 <span className={cn("text-xs font-black tabular-nums", ratingMeta.textClass)}>
-                   {userRating}%
-                 </span>
-               </div>
-             </div>
-             <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-               <div
-                 className={cn("h-full rounded-full bg-gradient-to-r transition-all duration-500", ratingMeta.barClass)}
-                 style={{ width: `${Math.max(0, Math.min(100, userRating))}%` }}
-               />
-             </div>
-             <div className="flex items-center justify-between text-[9px] font-bold text-blue-200/75 tabular-nums">
-               <span>
-                 {reviewedJobsCount > 0 ? `${approvedJobsCount} Approved • ${rejectedJobsCount} Rejected` : 'Fresh 100% Standing'}
-               </span>
-               <span className={userRating < 50 ? "text-amber-300 font-black" : "text-blue-300/70"}>
-                 {userRating < 30 ? 'Auto-Blocked' : 'Min 30% req.'}
-               </span>
-             </div>
            </div>
         </div>
         
@@ -573,51 +519,20 @@ export function Layout() {
               </div>
 
               <div className="p-4 flex-1 flex flex-col overflow-hidden">
-                <div className="bg-[#0A2568]/85 p-3.5 rounded-2xl mb-2.5 border border-blue-400/20 shrink-0 space-y-2.5">
+                <div className="bg-[#0A2568]/85 p-3.5 rounded-2xl mb-2.5 border border-blue-400/20 shrink-0">
                    <div className="flex items-center gap-3">
                      <div className="w-10 h-10 bg-gradient-to-br from-[#F97316] to-[#EA580C] rounded-xl flex items-center justify-center text-white shrink-0">
                         <User className="w-5 h-5" />
                      </div>
                      <div className="overflow-hidden flex-1 min-w-0">
                         <p className="text-sm font-black text-white truncate uppercase">{profile?.displayName}</p>
-                        <p className="text-[10px] text-[#FB923C] font-bold uppercase tracking-wider tabular-nums">UID: {profile?.serialNumber}</p>
-                     </div>
-                   </div>
-
-                   {/* Sleek Mobile Account Rating Meter */}
-                   <div
-                     title={`Account Rating: ${userRating}% (Approved: ${approvedJobsCount}, Rejected: ${rejectedJobsCount})`}
-                     className="bg-[#06184B]/90 px-3 py-2 rounded-xl border border-blue-400/20 space-y-1.5"
-                   >
-                     <div className="flex items-center justify-between gap-2">
-                       <div className="flex items-center gap-1.5 min-w-0">
-                         <Star className={cn("w-3.5 h-3.5 fill-current shrink-0", ratingMeta.textClass)} />
-                         <span className="text-[10px] font-black uppercase tracking-wider text-blue-100 truncate">
-                           Rating
-                         </span>
-                       </div>
-                       <div className="flex items-center gap-1.5 shrink-0">
-                         <span className={cn("px-1.5 py-0.5 rounded text-[9px] font-black uppercase border", ratingMeta.pillClass)}>
-                           {ratingMeta.label}
-                         </span>
-                         <span className={cn("text-xs font-black tabular-nums", ratingMeta.textClass)}>
-                           {userRating}%
-                         </span>
-                       </div>
-                     </div>
-                     <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                       <div
-                         className={cn("h-full rounded-full bg-gradient-to-r transition-all duration-500", ratingMeta.barClass)}
-                         style={{ width: `${Math.max(0, Math.min(100, userRating))}%` }}
-                       />
-                     </div>
-                     <div className="flex items-center justify-between text-[9px] font-bold text-blue-200/75 tabular-nums">
-                       <span>
-                         {reviewedJobsCount > 0 ? `${approvedJobsCount}✓ • ${rejectedJobsCount}✗` : 'No rejections yet'}
-                       </span>
-                       <span className={userRating < 50 ? "text-amber-300 font-black" : "text-blue-300/70"}>
-                         {userRating < 30 ? 'Auto-Blocked' : 'Min 30%'}
-                       </span>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <span className={cn("w-2 h-2 rounded-full shrink-0", ratingMeta.dotClass)} />
+                          <span className={cn("inline-flex items-center gap-1 px-[0.7rem] py-[0.32rem] rounded-full border text-[1.02rem] leading-none font-bold whitespace-nowrap tabular-nums", ratingMeta.badgeClass)}>
+                            <Star className="w-[0.95rem] h-[0.95rem] fill-current shrink-0" />
+                            <span>{userRating}% Success</span>
+                          </span>
+                        </div>
                      </div>
                    </div>
                 </div>

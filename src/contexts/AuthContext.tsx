@@ -266,6 +266,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               approvedCount: prev.approvedCount,
               rejectedCount: prev.rejectedCount,
               reviewedCount: prev.reviewedCount,
+              withdrawBlocked: prev.withdrawBlocked,
+              withdrawManualOverride: prev.withdrawManualOverride,
             };
           });
         }

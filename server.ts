@@ -236,7 +236,7 @@ async function startServer() {
     referral:
       "🤝 <b>Referral Activity</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Details:</b> {details}",
     low_rating_block:
-      "🚫 <b>Auto-Blocked: Low Account Rating (&lt;30%)</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Email:</b> {email}\n<b>IP:</b> <code>{ip}</code>\n<b>Details:</b> {details}",
+      "🚫 <b>Transactions Blocked: Low Account Rating (&lt;30%)</b>\n\n<b>User:</b> {user} (ID: {serial})\n<b>Email:</b> {email}\n<b>IP:</b> <code>{ip}</code>\n<b>Details:</b> {details}",
   };
 
   const getDefaultTelegramSettings = (): TelegramSettings => {
@@ -948,7 +948,7 @@ async function startServer() {
         
         // Re-hydrate store from system_settings
         try {
-           const { data: extSnap } = await supabase.from("system_settings").select("setting_key, setting_value").in('setting_key', ['campaign_start_date', 'referral_domain_url', 'custom_banner_presets', 'telegram_settings', 'landing_stats_config', 'account_change_requests', 'user_ip_logs', 'support_contacts', 'admin_rating_alerts']);
+           const { data: extSnap } = await supabase.from("system_settings").select("setting_key, setting_value").in('setting_key', ['campaign_start_date', 'referral_domain_url', 'custom_banner_presets', 'telegram_settings', 'landing_stats_config', 'account_change_requests', 'user_ip_logs', 'support_contacts', 'admin_rating_alerts', 'low_rating_notified_users', 'withdraw_control_settings']);
             if (extSnap && extSnap.length > 0) {
               const store = getDataStore();
               let changed = false;
@@ -1019,6 +1019,27 @@ async function startServer() {
                       const parsedAlerts = JSON.parse(s.setting_value);
                       if (Array.isArray(parsedAlerts) && JSON.stringify(store.adminRatingAlerts || []) !== JSON.stringify(parsedAlerts)) {
                         store.adminRatingAlerts = parsedAlerts;
+                        changed = true;
+                      }
+                    } catch(e){}
+                 }
+                 if (s.setting_key === 'low_rating_notified_users') {
+                    try {
+                      const parsedIds = JSON.parse(s.setting_value);
+                      if (Array.isArray(parsedIds) && JSON.stringify(store.lowRatingNotifiedIds || []) !== JSON.stringify(parsedIds)) {
+                        store.lowRatingNotifiedIds = parsedIds;
+                        changed = true;
+                      }
+                    } catch(e){}
+                 }
+                 if (s.setting_key === 'withdraw_control_settings') {
+                    try {
+                      const parsedWc = JSON.parse(s.setting_value);
+                      if (parsedWc && typeof parsedWc === 'object' && JSON.stringify(store.withdrawControl || {}) !== JSON.stringify(parsedWc)) {
+                        store.withdrawControl = {
+                          globalWithdrawBlocked: Boolean(parsedWc.globalWithdrawBlocked),
+                          userOverrides: parsedWc.userOverrides && typeof parsedWc.userOverrides === 'object' ? parsedWc.userOverrides : {},
+                        };
                         changed = true;
                       }
                     } catch(e){}
@@ -1593,6 +1614,205 @@ async function startServer() {
     }
   };
 
+  const LOW_RATING_WARNING_PREFIX = "Transactions Restricted (<30% Rating):";
+
+  const getLowRatingRestriction = async (
+    userId: string | null | undefined,
+    bypassAdmin = false,
+  ) => {
+    const cleanId = String(userId || "").trim();
+    if (!cleanId || bypassAdmin) {
+      return {
+        restricted: false,
+        rating: 100,
+        approvedCount: 0,
+        rejectedCount: 0,
+        reviewedCount: 0,
+      };
+    }
+    try {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("role, email")
+        .eq("id", cleanId)
+        .maybeSingle();
+      const emailLower = (prof?.email || "").toLowerCase();
+      if (prof?.role === "admin" || MASTER_ADMIN_EMAILS.includes(emailLower)) {
+        return {
+          restricted: false,
+          rating: 100,
+          approvedCount: 0,
+          rejectedCount: 0,
+          reviewedCount: 0,
+        };
+      }
+      const ratingsMap = await computeUserRatingsMap([cleanId]);
+      const st = ratingsMap.get(cleanId);
+      if (!st || st.reviewedCount <= 0) {
+        return {
+          restricted: false,
+          rating: 100,
+          approvedCount: 0,
+          rejectedCount: 0,
+          reviewedCount: 0,
+        };
+      }
+      return {
+        restricted: st.rating < 30,
+        rating: st.rating,
+        approvedCount: st.approvedCount,
+        rejectedCount: st.rejectedCount,
+        reviewedCount: st.reviewedCount,
+      };
+    } catch {
+      return {
+        restricted: false,
+        rating: 100,
+        approvedCount: 0,
+        rejectedCount: 0,
+        reviewedCount: 0,
+      };
+    }
+  };
+
+  const loadLowRatingNotifiedIds = async (): Promise<string[]> => {
+    const store = getDataStore();
+    if (Array.isArray(store.lowRatingNotifiedIds)) {
+      return store.lowRatingNotifiedIds;
+    }
+    try {
+      const { data: row } = await supabase
+        .from("system_settings")
+        .select("setting_value")
+        .eq("setting_key", "low_rating_notified_users")
+        .maybeSingle();
+      if (row?.setting_value) {
+        const parsed = JSON.parse(row.setting_value);
+        if (Array.isArray(parsed)) {
+          store.lowRatingNotifiedIds = parsed;
+          saveDataStore(store);
+          return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  };
+
+  const saveLowRatingNotifiedIds = async (ids: string[]) => {
+    const unique = Array.from(new Set(ids.filter(Boolean))).slice(0, 1000);
+    const store = getDataStore();
+    store.lowRatingNotifiedIds = unique;
+    saveDataStore(store);
+    await syncSetting("low_rating_notified_users", JSON.stringify(unique)).catch(() => {});
+  };
+
+  interface WithdrawControlSettings {
+    globalWithdrawBlocked: boolean;
+    userOverrides: Record<string, "blocked" | "unblocked">;
+  }
+
+  const loadWithdrawControlSettings = async (): Promise<WithdrawControlSettings> => {
+    const store = getDataStore();
+    if (store.withdrawControl && typeof store.withdrawControl === "object") {
+      return {
+        globalWithdrawBlocked: Boolean(store.withdrawControl.globalWithdrawBlocked),
+        userOverrides:
+          store.withdrawControl.userOverrides &&
+          typeof store.withdrawControl.userOverrides === "object"
+            ? store.withdrawControl.userOverrides
+            : {},
+      };
+    }
+    try {
+      const { data: row } = await supabase
+        .from("system_settings")
+        .select("setting_value")
+        .eq("setting_key", "withdraw_control_settings")
+        .maybeSingle();
+      if (row?.setting_value) {
+        const parsed = JSON.parse(row.setting_value);
+        if (parsed && typeof parsed === "object") {
+          const normalized: WithdrawControlSettings = {
+            globalWithdrawBlocked: Boolean(parsed.globalWithdrawBlocked),
+            userOverrides:
+              parsed.userOverrides && typeof parsed.userOverrides === "object"
+                ? parsed.userOverrides
+                : {},
+          };
+          store.withdrawControl = normalized;
+          saveDataStore(store);
+          return normalized;
+        }
+      }
+    } catch {}
+    return { globalWithdrawBlocked: false, userOverrides: {} };
+  };
+
+  const saveWithdrawControlSettings = async (settings: WithdrawControlSettings) => {
+    const normalized: WithdrawControlSettings = {
+      globalWithdrawBlocked: Boolean(settings.globalWithdrawBlocked),
+      userOverrides:
+        settings.userOverrides && typeof settings.userOverrides === "object"
+          ? settings.userOverrides
+          : {},
+    };
+    const store = getDataStore();
+    store.withdrawControl = normalized;
+    saveDataStore(store);
+    await syncSetting("withdraw_control_settings", JSON.stringify(normalized)).catch(() => {});
+  };
+
+  const resolveWithdrawBlockForUser = (
+    userId: string,
+    lowRatingRestricted: boolean,
+    wc: WithdrawControlSettings,
+    isAdminOrMaster = false,
+  ): { withdrawBlocked: boolean; withdrawManualOverride: "blocked" | "unblocked" | null } => {
+    if (!userId || isAdminOrMaster) {
+      return { withdrawBlocked: false, withdrawManualOverride: null };
+    }
+    const override = wc.userOverrides?.[userId] || null;
+    if (override === "unblocked") {
+      return { withdrawBlocked: false, withdrawManualOverride: "unblocked" };
+    }
+    if (override === "blocked") {
+      return { withdrawBlocked: true, withdrawManualOverride: "blocked" };
+    }
+    if (wc.globalWithdrawBlocked) {
+      return { withdrawBlocked: true, withdrawManualOverride: null };
+    }
+    return { withdrawBlocked: lowRatingRestricted, withdrawManualOverride: null };
+  };
+
+  const getEffectiveWithdrawBlockStatus = async (
+    userId: string | null | undefined,
+    bypassAdmin = false,
+  ) => {
+    const cleanId = String(userId || "").trim();
+    const wc = await loadWithdrawControlSettings();
+    if (!cleanId || bypassAdmin) {
+      return {
+        withdrawBlocked: false,
+        withdrawManualOverride: null as "blocked" | "unblocked" | null,
+        globalWithdrawBlocked: wc.globalWithdrawBlocked,
+      };
+    }
+    const lr = await getLowRatingRestriction(cleanId, bypassAdmin);
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("role, email")
+      .eq("id", cleanId)
+      .maybeSingle();
+    const emailLower = (prof?.email || "").toLowerCase();
+    const isAdminOrMaster = prof?.role === "admin" || MASTER_ADMIN_EMAILS.includes(emailLower);
+    const resolved = resolveWithdrawBlockForUser(cleanId, lr.restricted, wc, isAdminOrMaster);
+    return {
+      withdrawBlocked: resolved.withdrawBlocked,
+      withdrawManualOverride: resolved.withdrawManualOverride,
+      globalWithdrawBlocked: wc.globalWithdrawBlocked,
+    };
+  };
+
   const evaluateAndAutoBlockLowRatingUser = async (
     workerId: string | null | undefined,
     fallbackIp?: string,
@@ -1602,11 +1822,11 @@ async function startServer() {
     try {
       const ratingsMap = await computeUserRatingsMap([cleanWorkerId]);
       const st = ratingsMap.get(cleanWorkerId);
-      if (!st || st.reviewedCount <= 0 || st.rating >= 30) return;
+      if (!st || st.reviewedCount <= 0) return;
 
       const { data: workerProf } = await supabase
         .from("profiles")
-        .select("id, displayName, username, email, phone, serialNumber, role, isBlocked, account_status, last_ip_address")
+        .select("id, displayName, username, email, phone, serialNumber, role, isBlocked, warning, account_status, last_ip_address")
         .eq("id", cleanWorkerId)
         .maybeSingle();
 
@@ -1620,34 +1840,39 @@ async function startServer() {
         return;
       }
 
-      if (workerProf.isBlocked === true) {
+      const hasTxWarning =
+        typeof workerProf.warning === "string" &&
+        workerProf.warning.startsWith(LOW_RATING_WARNING_PREFIX);
+
+      // Silently clean up any legacy low-rating warning string so the user never sees a warning banner
+      if (hasTxWarning) {
+        await supabase
+          .from("profiles")
+          .update({ warning: null })
+          .eq("id", workerProf.id);
+      }
+
+      const notifiedIds = await loadLowRatingNotifiedIds();
+      const alreadyNotified = notifiedIds.includes(workerProf.id);
+
+      // If rating recovered >= 30%, silently reset tracking flag without notifying user
+      if (st.rating >= 30) {
+        if (alreadyNotified) {
+          await saveLowRatingNotifiedIds(notifiedIds.filter((id) => id !== workerProf.id));
+        }
         return;
       }
 
-      const blockReason = `Auto-blocked: Account rating dropped to ${st.rating}% (<30%). Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}.`;
-      const { error: blockErr } = await supabase
-        .from("profiles")
-        .update({
-          isBlocked: true,
-          warning: blockReason,
-        })
-        .eq("id", workerProf.id);
-
-      if (blockErr) {
-        console.error("Failed to auto-block low rating user:", blockErr.message);
+      // Rating < 30%: Do NOT warn or notify the user; only alert admins & Telegram once per drop
+      if (alreadyNotified) {
         return;
       }
+
+      await saveLowRatingNotifiedIds([...notifiedIds, workerProf.id]);
 
       const displayName =
         workerProf.displayName || workerProf.username || workerProf.email || "User";
       const serialStr = workerProf.serialNumber || workerProf.id.slice(0, 6);
-
-      // Notify the blocked user
-      await pushInAppNotification(
-        workerProf.id,
-        `আপনার একাউন্টের রেটিং ৩০% এর নিচে (${st.rating}%) নেমে যাওয়ায় একাউন্টটি স্বয়ংক্রিয়ভাবে ব্লক হয়ে গেছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।`,
-        "rejected",
-      );
 
       // Notify all admin profiles in-app
       try {
@@ -1663,7 +1888,7 @@ async function startServer() {
             adminIds.map((aid) =>
               pushInAppNotification(
                 aid,
-                `লো রেটিং অটো-ব্লক: ${displayName} (#${serialStr}) এর রেটিং ${st.rating}% হওয়ায় একাউন্ট স্বয়ংক্রিয়ভাবে ব্লক হয়েছে। (${st.approvedCount}✓ / ${st.rejectedCount}✗)`,
+                `লো রেটিং ট্রানজেকশন ব্লক: ${displayName} (#${serialStr}) এর রেটিং ${st.rating}% হওয়ায় উইথড্র, কনভার্ট, জব ও এড পোস্ট ব্লক হয়েছে (জব সাবমিট ও ডিপোজিট চালু)। (${st.approvedCount}✓ / ${st.rejectedCount}✗)`,
                 "rejected",
               ),
             ),
@@ -1684,7 +1909,7 @@ async function startServer() {
         rating: st.rating,
         approvedCount: st.approvedCount,
         rejectedCount: st.rejectedCount,
-        reason: blockReason,
+        reason: `Transactions Blocked (<30% Rating): Withdraw, Convert Balance, Post Job & Post Ad disabled. Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}.`,
         createdAt: new Date().toISOString(),
         isRead: false,
       };
@@ -1696,7 +1921,7 @@ async function startServer() {
         serial: serialStr,
         email: workerProf.email || "N/A",
         ip: workerProf.last_ip_address || fallbackIp || "N/A",
-        details: `Rating dropped to ${st.rating}% (<30% threshold). Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}. Account auto-blocked.`,
+        details: `Rating dropped to ${st.rating}% (<30% threshold). Approved: ${st.approvedCount}, Rejected: ${st.rejectedCount}. Account stays active, but Withdraw, Convert Balance, Post Job & Post Ad are blocked (Job Submit & Deposit remain allowed).`,
       });
     } catch (err) {
       console.error("evaluateAndAutoBlockLowRatingUser error:", err);
@@ -2152,10 +2377,59 @@ async function startServer() {
           }
           return n;
         };
-        if (method === "insert" && args?.[0])
+        if (method === "insert" && args?.[0]) {
+          if (!isAdmin) {
+            const adItems = Array.isArray(args[0]) ? args[0] : [args[0]];
+            const adCost = adItems.reduce((sum: number, item: any) => sum + (Number(item?.price) || 0), 0);
+            if (adCost > 0) {
+              const { data: adUserProf } = await supabase
+                .from("profiles")
+                .select("depositBalance")
+                .eq("id", user.id)
+                .maybeSingle();
+              const currDep = Number(adUserProf?.depositBalance || 0);
+              if (currDep < adCost) {
+                return res.status(400).json({
+                  error: `Insufficient deposit balance. প্রয়োজন ৳${adCost.toFixed(2)}, আছে ৳${currDep.toFixed(2)}।`,
+                });
+              }
+            }
+            const lr = await getLowRatingRestriction(user.id, isAdmin);
+            if (lr.restricted) {
+              return res.status(403).json({
+                error: "এড পোস্ট ব্লক করা হয়েছে।",
+              });
+            }
+          }
           args[0] = Array.isArray(args[0])
             ? args[0].map(normalizeAdForBackend)
             : normalizeAdForBackend(args[0]);
+        }
+        if (method === "update" && args?.[0] && !isAdmin) {
+          const adPayload = args[0];
+          if (
+            "durationDays" in adPayload ||
+            "duration_days" in adPayload ||
+            "price" in adPayload
+          ) {
+            const { data: adUserProf } = await supabase
+              .from("profiles")
+              .select("depositBalance")
+              .eq("id", user.id)
+              .maybeSingle();
+            if ((Number(adUserProf?.depositBalance) || 0) <= 0) {
+              return res.status(400).json({
+                error: "Insufficient deposit balance.",
+              });
+            }
+            const lr = await getLowRatingRestriction(user.id, isAdmin);
+            if (lr.restricted) {
+              return res.status(403).json({
+                error: "এড রিনিউ ব্লক করা হয়েছে।",
+              });
+            }
+          }
+        }
         if (method === "update" && args?.[0] && dbEq && dbEq[0] === "id" && dbEq[1]) {
           const nextAdStatus = String(args[0].status || "").toLowerCase();
           if (nextAdStatus === "approved" || nextAdStatus === "rejected") {
@@ -2335,6 +2609,45 @@ async function startServer() {
         if (method === "insert" && args?.[0]) {
           const tArgs = Array.isArray(args[0]) ? args[0] : [args[0]];
           const normalizedArgs = tArgs.map(normalizeTxForBackend);
+          if (!isAdmin) {
+            const withdrawItems = normalizedArgs.filter(
+              (txItem: any) => String(txItem?.type || "").toLowerCase() === "withdraw",
+            );
+            if (withdrawItems.length > 0) {
+              const requestedWithdrawTotal = withdrawItems.reduce(
+                (sum: number, txItem: any) => sum + (Number(txItem?.amount) || 0),
+                0,
+              );
+              const { data: wProf } = await supabase
+                .from("profiles")
+                .select("earningBalance")
+                .eq("id", user.id)
+                .maybeSingle();
+              const availableEarning = Number(wProf?.earningBalance || 0);
+              if (requestedWithdrawTotal <= 0 || availableEarning < requestedWithdrawTotal) {
+                return res.status(400).json({
+                  error: `Insufficient Balance. আপনার ব্যালেন্স ৳${availableEarning.toFixed(2)}, প্রয়োজন ৳${requestedWithdrawTotal.toFixed(2)}।`,
+                });
+              }
+              const wb = await getEffectiveWithdrawBlockStatus(user.id, isAdmin);
+              if (wb.withdrawBlocked) {
+                return res.status(403).json({
+                  error: "উইথড্র ব্লক করা হয়েছে।",
+                });
+              }
+            }
+            const hasSpendTx = normalizedArgs.some(
+              (txItem: any) => String(txItem?.type || "").toLowerCase() === "spend",
+            );
+            if (hasSpendTx) {
+              const lr = await getLowRatingRestriction(user.id, isAdmin);
+              if (lr.restricted) {
+                return res.status(403).json({
+                  error: "এড পোস্ট ব্লক করা হয়েছে।",
+                });
+              }
+            }
+          }
           args[0] = Array.isArray(args[0]) ? normalizedArgs : normalizedArgs[0];
         }
 
@@ -2636,8 +2949,17 @@ async function startServer() {
               return res
                 .status(400)
                 .json({
-                  error: `পোস্ট বাজেট (BDT ${grandTotal.toFixed(2)}) এর জন্য আপনার পর্যাপ্ত ডিপোজিট ব্যালেন্স নেই।`,
+                  error: `Insufficient deposit balance. পোস্ট বাজেট (BDT ${grandTotal.toFixed(2)}) এর জন্য আপনার পর্যাপ্ত ডিপোজিট ব্যালেন্স নেই।`,
                 });
+            }
+
+            if (!isAdmin) {
+              const lr = await getLowRatingRestriction(user.id, isAdmin);
+              if (lr.restricted) {
+                return res.status(403).json({
+                  error: "জব পোস্ট ব্লক করা হয়েছে।",
+                });
+              }
             }
 
             // Deduct BDT instantly from deposit balance and add to held balance
@@ -3443,6 +3765,35 @@ async function startServer() {
       }
 
       if (table === "profiles" && args && args[0]) {
+        if (method === "update" && !isAdmin) {
+          const pUpdates = Array.isArray(args[0]) ? args[0] : [args[0]];
+          const touchesWalletBalances = pUpdates.some(
+            (pItem: any) =>
+              pItem &&
+              typeof pItem === "object" &&
+              ("earningBalance" in pItem || "depositBalance" in pItem),
+          );
+          if (touchesWalletBalances) {
+            const hasNegativeBalance = pUpdates.some(
+              (pItem: any) =>
+                pItem &&
+                typeof pItem === "object" &&
+                (("earningBalance" in pItem && Number(pItem.earningBalance) < 0) ||
+                  ("depositBalance" in pItem && Number(pItem.depositBalance) < 0)),
+            );
+            if (hasNegativeBalance) {
+              return res.status(400).json({
+                error: "Insufficient Balance.",
+              });
+            }
+            const lr = await getLowRatingRestriction(user.id, isAdmin);
+            if (lr.restricted) {
+              return res.status(403).json({
+                error: "ব্যালেন্স কনভার্ট ব্লক করা হয়েছে।",
+              });
+            }
+          }
+        }
         if (
           method === "update" &&
           isAdmin &&
@@ -3533,7 +3884,8 @@ async function startServer() {
         table === "submissions" &&
         method === "update" &&
         reviewedWorkerIdForRatingCheck &&
-        reviewedSubNextStatusForRatingCheck === "rejected"
+        (reviewedSubNextStatusForRatingCheck === "rejected" ||
+          reviewedSubNextStatusForRatingCheck === "approved")
       ) {
         await evaluateAndAutoBlockLowRatingUser(
           reviewedWorkerIdForRatingCheck,
@@ -3778,17 +4130,33 @@ async function startServer() {
             new Set(profileItems.map((p: any) => p?.id || p?.uid).filter(Boolean)),
           ) as string[];
           if (ids.length > 0) {
-            const ratingsMap = await computeUserRatingsMap(ids);
+            const [ratingsMap, wc] = await Promise.all([
+              computeUserRatingsMap(ids),
+              loadWithdrawControlSettings(),
+            ]);
             const enrichProfileWithRating = (p: any) => {
               if (!p || typeof p !== "object") return p;
               const pid = p.id || p.uid;
               const st = pid ? ratingsMap.get(pid) : undefined;
+              const ratingVal = st ? st.rating : 100;
+              const reviewedCnt = st ? st.reviewedCount : 0;
+              const emailLower = String(p.email || "").toLowerCase();
+              const isAdminOrMaster =
+                p.role === "admin" || MASTER_ADMIN_EMAILS.includes(emailLower);
+              const wb = resolveWithdrawBlockForUser(
+                pid,
+                reviewedCnt > 0 && ratingVal < 30,
+                wc,
+                isAdminOrMaster,
+              );
               return {
                 ...p,
-                rating: st ? st.rating : 100,
+                rating: ratingVal,
                 approvedCount: st ? st.approvedCount : 0,
                 rejectedCount: st ? st.rejectedCount : 0,
-                reviewedCount: st ? st.reviewedCount : 0,
+                reviewedCount: reviewedCnt,
+                withdrawBlocked: wb.withdrawBlocked,
+                withdrawManualOverride: wb.withdrawManualOverride,
               };
             };
             modifiedData = Array.isArray(modifiedData)
@@ -4590,16 +4958,29 @@ async function startServer() {
           } else {
             const { data, error } = await usersQuery;
             if (error) throw error;
+            const wc = await loadWithdrawControlSettings();
 
             const enriched = (data || []).map((u: any) => {
               const st = allRatingsMap.get(u.id);
+              const ratingVal = st ? st.rating : 100;
+              const reviewedCnt = st ? st.reviewedCount : 0;
+              const isAdminOrMaster =
+                u.role === "admin" || MASTER_ADMIN_EMAILS.includes(String(u.email || "").toLowerCase());
+              const wb = resolveWithdrawBlockForUser(
+                u.id,
+                reviewedCnt > 0 && ratingVal < 30,
+                wc,
+                isAdminOrMaster,
+              );
               return {
                 ...u,
                 uid: u.id,
-                rating: st ? st.rating : 100,
+                rating: ratingVal,
                 approvedCount: st ? st.approvedCount : 0,
                 rejectedCount: st ? st.rejectedCount : 0,
-                reviewedCount: st ? st.reviewedCount : 0,
+                reviewedCount: reviewedCnt,
+                withdrawBlocked: wb.withdrawBlocked,
+                withdrawManualOverride: wb.withdrawManualOverride,
               };
             });
 
@@ -4636,19 +5017,34 @@ async function startServer() {
 
           usersQuery = usersQuery.range(fromIndex, toIndex);
 
-          const { data, count, error } = await usersQuery;
+          const [{ data, count, error }, wc] = await Promise.all([
+            usersQuery,
+            loadWithdrawControlSettings(),
+          ]);
           if (error) throw error;
 
           totalItems = count || 0;
           mappedData = (data || []).map((u: any) => {
             const st = allRatingsMap.get(u.id);
+            const ratingVal = st ? st.rating : 100;
+            const reviewedCnt = st ? st.reviewedCount : 0;
+            const isAdminOrMaster =
+              u.role === "admin" || MASTER_ADMIN_EMAILS.includes(String(u.email || "").toLowerCase());
+            const wb = resolveWithdrawBlockForUser(
+              u.id,
+              reviewedCnt > 0 && ratingVal < 30,
+              wc,
+              isAdminOrMaster,
+            );
             return {
               ...u,
               uid: u.id,
-              rating: st ? st.rating : 100,
+              rating: ratingVal,
               approvedCount: st ? st.approvedCount : 0,
               rejectedCount: st ? st.rejectedCount : 0,
-              reviewedCount: st ? st.reviewedCount : 0,
+              reviewedCount: reviewedCnt,
+              withdrawBlocked: wb.withdrawBlocked,
+              withdrawManualOverride: wb.withdrawManualOverride,
             };
           });
         }
@@ -4961,19 +5357,34 @@ async function startServer() {
           .order("createdAt", { ascending: false })
           .range(fromIndex, toIndex);
 
-        const { data, count, error } = await deletionsQuery;
+        const [{ data, count, error }, wc] = await Promise.all([
+          deletionsQuery,
+          loadWithdrawControlSettings(),
+        ]);
         if (error) throw error;
 
         totalItems = count || 0;
         mappedData = (data || []).map((u: any) => {
           const st = allRatingsMap.get(u.id);
+          const ratingVal = st ? st.rating : 100;
+          const reviewedCnt = st ? st.reviewedCount : 0;
+          const isAdminOrMaster =
+            u.role === "admin" || MASTER_ADMIN_EMAILS.includes(String(u.email || "").toLowerCase());
+          const wb = resolveWithdrawBlockForUser(
+            u.id,
+            reviewedCnt > 0 && ratingVal < 30,
+            wc,
+            isAdminOrMaster,
+          );
           return {
             ...u,
             uid: u.id,
-            rating: st ? st.rating : 100,
+            rating: ratingVal,
             approvedCount: st ? st.approvedCount : 0,
             rejectedCount: st ? st.rejectedCount : 0,
-            reviewedCount: st ? st.reviewedCount : 0,
+            reviewedCount: reviewedCnt,
+            withdrawBlocked: wb.withdrawBlocked,
+            withdrawManualOverride: wb.withdrawManualOverride,
           };
         });
       }
@@ -5082,6 +5493,7 @@ async function startServer() {
       const userIpLogs = await loadUserIpLogs();
       const adminRatingAlerts = await loadAdminRatingAlerts();
       const unreadRatingAlerts = adminRatingAlerts.filter((a) => !a.isRead);
+      const withdrawControl = await loadWithdrawControlSettings();
 
       res.json({
         config: safeConfig,
@@ -5114,6 +5526,7 @@ async function startServer() {
         userIpLogs: tab === "users" || tab === "deletions" ? userIpLogs : undefined,
         accountChangeRequests: tab === "deletions" ? accountChangeRequests : undefined,
         adminRatingAlerts: unreadRatingAlerts.slice(0, 30),
+        globalWithdrawBlocked: Boolean(withdrawControl.globalWithdrawBlocked),
         supabaseServiceRoleReady: isServiceRoleKeyReady,
       });
 
@@ -6059,7 +6472,7 @@ async function startServer() {
       const extraFee = extraCost * (jobFeePercent / 100);
       const extraGrandTotal = extraCost + extraFee;
 
-      // Check balance if extraGrandTotal > 0
+      // Check balance BEFORE low-rating transaction block if extraGrandTotal > 0
       if (extraGrandTotal > 0) {
         const { data: profile } = await supabase
           .from("profiles")
@@ -6073,8 +6486,15 @@ async function startServer() {
           return res
             .status(400)
             .json({
-              error: `You need ${extraGrandTotal.toFixed(2)} BDT additional deposit balance.`,
+              error: `Insufficient deposit balance. You need ${extraGrandTotal.toFixed(2)} BDT additional deposit balance.`,
             });
+        }
+
+        const lr = await getLowRatingRestriction(user.id, false);
+        if (lr.restricted) {
+          return res.status(403).json({
+            error: "জব পোস্ট আপডেট ব্লক করা হয়েছে।",
+          });
         }
 
         // Deduct from deposit balance and add to held balance
@@ -6936,6 +7356,82 @@ async function startServer() {
         success: true,
         adminRatingAlerts: updated.filter((a) => !a.isRead).slice(0, 30),
       });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/admin/withdraw-block", async (req, res) => {
+    try {
+      const adminUser = await verifyStrictAdmin(req);
+      if (!adminUser) {
+        return res.status(403).json({ error: "Admin authorization required" });
+      }
+      const { mode, userId, action } = req.body || {};
+      if (action !== "block" && action !== "unblock") {
+        return res.status(400).json({ error: "Invalid action" });
+      }
+
+      const wc = await loadWithdrawControlSettings();
+      const nextOverrides: Record<string, "blocked" | "unblocked"> = {
+        ...(wc.userOverrides || {}),
+      };
+
+      if (mode === "all") {
+        if (action === "block") {
+          wc.globalWithdrawBlocked = true;
+          wc.userOverrides = {};
+        } else {
+          wc.globalWithdrawBlocked = false;
+          // Remove all manual 'blocked' overrides; keep explicit 'unblocked' overrides if any
+          const filtered: Record<string, "blocked" | "unblocked"> = {};
+          for (const [k, v] of Object.entries(nextOverrides)) {
+            if (v === "unblocked") filtered[k] = "unblocked";
+          }
+          wc.userOverrides = filtered;
+        }
+        await saveWithdrawControlSettings(wc);
+        return res.json({
+          success: true,
+          globalWithdrawBlocked: wc.globalWithdrawBlocked,
+          userOverrides: wc.userOverrides,
+        });
+      }
+
+      if (mode === "user") {
+        const cleanTargetId = String(userId || "").trim();
+        if (!cleanTargetId) {
+          return res.status(400).json({ error: "userId is required" });
+        }
+        const { data: targetProf } = await supabase
+          .from("profiles")
+          .select("id, email, role")
+          .eq("id", cleanTargetId)
+          .maybeSingle();
+        if (!targetProf) {
+          return res.status(404).json({ error: "User not found" });
+        }
+        const targetEmail = String(targetProf.email || "").toLowerCase();
+        if (
+          action === "block" &&
+          (targetProf.role === "admin" || MASTER_ADMIN_EMAILS.includes(targetEmail))
+        ) {
+          return res.status(400).json({ error: "Admin accounts cannot be withdraw-blocked" });
+        }
+
+        nextOverrides[cleanTargetId] = action === "block" ? "blocked" : "unblocked";
+        wc.userOverrides = nextOverrides;
+        await saveWithdrawControlSettings(wc);
+        return res.json({
+          success: true,
+          userId: cleanTargetId,
+          withdrawBlocked: action === "block",
+          withdrawManualOverride: nextOverrides[cleanTargetId],
+          globalWithdrawBlocked: wc.globalWithdrawBlocked,
+        });
+      }
+
+      return res.status(400).json({ error: "Invalid mode" });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }

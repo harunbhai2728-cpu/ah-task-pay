@@ -25,6 +25,7 @@ import { formatCurrency, cn } from '../lib/utils';
 import { format } from 'date-fns';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Pagination } from '../components/Pagination';
+import { BlockedActionModal } from '../components/BlockedActionModal';
 
 const PAGE_SIZE = 20;
 
@@ -52,6 +53,11 @@ export function ManageJobs() {
   const [zoomImage, setZoomImage] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [subPage, setSubPage] = useState(1);
+  const [actionPopup, setActionPopup] = useState<{
+    title: string;
+    message?: string;
+    variant?: 'blocked' | 'warning';
+  } | null>(null);
 
   const fetchJobs = async () => {
     if (!user) return;
@@ -246,7 +252,23 @@ export function ManageJobs() {
 
       const json = await response.json();
       if (!response.ok) {
-         throw new Error(json.error || "Failed to update job.");
+         const errText = String(json.error || "Failed to update job.");
+         if (response.status === 403 || errText.includes('ব্লক করা হয়েছে')) {
+            setActionPopup({
+              title: 'জব পোস্ট আপডেট ব্লক করা হয়েছে',
+              variant: 'blocked',
+            });
+            return;
+         }
+         if (errText.toLowerCase().includes('insufficient') || errText.includes('additional deposit balance')) {
+            setActionPopup({
+              title: 'Insufficient Balance',
+              message: errText,
+              variant: 'warning',
+            });
+            return;
+         }
+         throw new Error(errText);
       }
 
       alert("Job updated successfully.");
@@ -790,6 +812,14 @@ export function ManageJobs() {
         onConfirm={confirmRequestDelete}
         onCancel={() => setJobToDelete(null)}
         confirmText={jobToDelete?.status === 'pending' ? "Cancel & Refund" : "Request Delete"}
+      />
+
+      <BlockedActionModal
+        isOpen={Boolean(actionPopup)}
+        title={actionPopup?.title || ''}
+        message={actionPopup?.message}
+        variant={actionPopup?.variant || 'blocked'}
+        onClose={() => setActionPopup(null)}
       />
     </div>
   );

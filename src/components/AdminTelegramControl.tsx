@@ -175,9 +175,9 @@ const TOPIC_LIST: TopicMeta[] = [
   },
   {
     key: 'low_rating_block',
-    label: 'Low Rating Auto-Block',
-    bnLabel: 'লো রেটিং অটো-ব্লক',
-    description: 'Account automatically blocked when rating drops below 30%',
+    label: 'Low Rating Tx Block',
+    bnLabel: 'লো রেটিং ট্রানজেকশন ব্লক',
+    description: 'Withdraw, Convert Balance, Post Job & Post Ad blocked when rating drops below 30%',
     placeholders: ['{user}', '{serial}', '{email}', '{ip}', '{details}', '{time}'],
   },
 ];
